@@ -10,7 +10,7 @@ You can skip all of this if your books already have Media Overlays.
 - A PC with Node.js 22 or later. The workflow was written and tested on Windows.
 - An NVIDIA graphics card with about 4.2 GB of free memory. The alignment runs on it: about one minute per hour of audio.
 - `ffprobe`, which comes with Jellyfin.
-- The alignment tool of the Storyteller project, the npm package `@storyteller-platform/align`. Storyteller's server, website and
+- The alignment tool of the [Storyteller](https://storyteller.sh/) project, the npm package `@storyteller-platform/align`. Storyteller's server, website and
   phone apps are not needed, and a finished read-along needs nothing of it any more.
 - The EPUB, without DRM, and the unabridged audiobook of the **same** book.
 

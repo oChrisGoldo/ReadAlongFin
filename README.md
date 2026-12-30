@@ -38,12 +38,22 @@ No EPUB for a book? The audiobook still gets a proper listening screen with big 
 - Age ratings for books. Books don't come with one, so a kid's account sees everything. Now you can set them, one at a time or a
   whole author at once.
 
+## Pair it with Storyteller
+
+This only exists because of [Storyteller](https://storyteller.sh/). It takes your ebook and your
+audiobook and works out exactly when everything is spoken. ReadAlongFin plays the result inside Jellyfin.
+
+So get both. Make your read-along books with Storyteller, drop them in your Jellyfin library, and read along. If you like what
+this does, go [support them](https://opencollective.com/storyteller) too.
+
+Already have EPUB 3 books with Media Overlays from somewhere else? Those work as well.
+
 ## What you need
 
 - Jellyfin **12.4**. That's the only version I test on.
 - The [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin, 3.0.3 or later.
 - A library of the type *Books* with your EPUBs and audiobooks (.m4b, .m4a or .mp3).
-- For the voice and text together: EPUB 3 files with Media Overlays. [Here is how I make mine](docs/MAKING-READ-ALONGS.md).
+- For the voice and text together: read-along books made with Storyteller. [Here is how I make mine](docs/MAKING-READ-ALONGS.md).
 
 Works in the browser and in the Jellyfin Android app. TV apps can't show it, because they don't use Jellyfin's web pages.
 
@@ -86,7 +96,9 @@ Want to work on the code? Start with [Developing](docs/DEVELOPING.md).
 
 [GPL-3.0](LICENSE).
 
-Thanks to [foliate-js](https://github.com/johnfactotum/foliate-js) (MIT) and [zip.js](https://github.com/gildas-lormeau/zip.js) (BSD), WordNet
+Biggest thanks to the [Storyteller](https://storyteller.sh/) team. Without their work there would be nothing to
+play here. It's a separate project (MIT) and not part of this repository.
+
+Thanks also to [foliate-js](https://github.com/johnfactotum/foliate-js) (MIT) and [zip.js](https://github.com/gildas-lormeau/zip.js) (BSD), WordNet
 for the dictionary, and the people behind the Literata, Atkinson Hyperlegible and OpenDyslexic fonts (SIL Open Font License).
-[Storyteller](https://storyteller-platform.gitlab.io/storyteller/) (MIT) works out when every word is spoken; it's not part of this
-repository. All notices are in `plugin/*.NOTICE.txt`.
+All notices are in `plugin/*.NOTICE.txt`.
