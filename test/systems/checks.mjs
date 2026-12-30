@@ -20,6 +20,8 @@ export async function signIn(page, base, creds, ms = 90000) {
     }
 }
 export async function openBook(page, base, id, ms = 60000) {
+    // a reader that was just closed takes its step back in the history a moment later; nobody is faster than that, but a test is
+    await page.waitForFunction(() => !history.state?.readAlongFin, null, { timeout: 10000 }).catch(() => {})
     // the page of the last book may still be there for a moment, with a play button of its own
     if (await page.locator('.itemDetailPage:not(.hide)').count()) { await page.goto(`${base}/web/#/home`); await page.waitForFunction(() => !document.querySelector('.itemDetailPage:not(.hide)'), null, { timeout: ms }) }
     await page.goto(`${base}/web/#/details?id=${id}`)
