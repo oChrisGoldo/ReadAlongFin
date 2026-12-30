@@ -24,7 +24,8 @@ export async function openBook(page, base, id, ms = 60000) {
     if (await page.locator('.itemDetailPage:not(.hide)').count()) { await page.goto(`${base}/web/#/home`); await page.waitForFunction(() => !document.querySelector('.itemDetailPage:not(.hide)'), null, { timeout: ms }) }
     await page.goto(`${base}/web/#/details?id=${id}`)
     const b = page.locator('.mainDetailButtons .btnPlay:not(.hide):visible, .mainDetailButtons .btnResume:not(.hide):visible').first()
-    await b.waitFor({ timeout: ms }); await sleep(500); await b.click()
+    // Jellyfin may draw its button anew under the finger, and then nothing was pressed: people press again
+    for (let i = 0; i < 3; i++) { await b.waitFor({ timeout: ms }); await sleep(500); await b.click(); if (await page.waitForFunction(() => document.getElementById('readAlongFin'), null, { timeout: Math.min(ms / 4, 12000) }).then(() => true, () => false)) break }
     await page.waitForFunction(() => document.getElementById('readAlongFin')?.shadowRoot.querySelector('.loading')?.hidden, null, { timeout: ms })
 }
 /** The test books, once Jellyfin has found them. */
