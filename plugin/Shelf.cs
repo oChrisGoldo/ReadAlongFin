@@ -72,7 +72,7 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
             await Task.Delay(TimeSpan.FromSeconds(15), _stop.Token).ConfigureAwait(false);
             if (Plugin.Instance?.Configuration is not { Enabled: true, Formats: true }) { return; }
             var time = Stopwatch.StartNew();
-            var titles = Everything().Count;
+            var titles = Everything().Titles.Count;
             logger.LogInformation("ReadAlongFin: looked through {Titles} books in {Seconds:0.0} s", titles, time.Elapsed.TotalSeconds);
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
@@ -151,10 +151,15 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
     }
 
     /// <summary>Every book on the server, whoever may see it.</summary>
-    public List<Title> Everything()
+    /// <remarks>The items come along: with thousands of them, asking Jellyfin for one after the other takes minutes. They are for looking, not for saving.</remarks>
+    public (List<Title> Titles, IReadOnlyDictionary<Guid, BaseItem> Items) Everything()
     {
         _one.Wait();
-        try { return Group(library.GetItemList(new InternalItemsQuery { IncludeItemTypes = _kinds, Recursive = true, DtoOptions = new DtoOptions(false) })); }
+        try
+        {
+            var items = library.GetItemList(new InternalItemsQuery { IncludeItemTypes = _kinds, Recursive = true, DtoOptions = new DtoOptions(false) });
+            return (Group(items), items.DistinctBy(i => i.Id).ToDictionary(i => i.Id));
+        }
         finally { _one.Release(); }
     }
 

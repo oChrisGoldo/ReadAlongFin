@@ -88,9 +88,10 @@ public sealed partial class Ratings(Shelf shelf, ILibraryManager library, ILocal
     {
         try
         {
-            foreach (var t in shelf.Everything().Where(t => t.Files.Count > 1))
+            var (titles, items) = shelf.Everything();
+            foreach (var t in titles.Where(t => t.Files.Count > 1))
             {
-                var files = t.Files.Select(f => library.GetItemById(f.Id)).OfType<BaseItem>().ToList();
+                var files = t.Files.Select(f => items[f.Id]).ToList();
                 var ratings = files.Select(f => f.OfficialRating).Where(r => !string.IsNullOrEmpty(r)).Distinct().ToList();
                 var without = files.Where(f => string.IsNullOrEmpty(f.OfficialRating)).Select(f => f.Id).ToList();
                 if (ratings.Count == 0 || without.Count == 0) { continue; }
@@ -122,25 +123,25 @@ public class RatingsController(Ratings ratings, Shelf shelf, ILibraryManager lib
     {
         if (Plugin.Instance?.Configuration.Enabled != true) { return NotFound(); }
         Response.Headers.CacheControl = "no-store";
-        var books = shelf.Everything().Select(t =>
+        var (titles, items) = shelf.Everything();
+        var books = titles.Select(t =>
         {
-            var files = t.Files.Select(f => (File: f, Item: Library.GetItemById(f.Id))).Where(x => x.Item is not null).ToList();
-            if (files.Count == 0) { return null; }
+            var files = t.Files.Select(f => (File: f, Item: items[f.Id])).ToList();
             var face = files.MaxBy(x => (int)x.File.Format);
             var way = face.File.Folder.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-            var found = files.Select(x => x.Item!.OfficialRating ?? string.Empty).Distinct().ToList();
-            var genres = files.SelectMany(x => x.Item!.Genres).Distinct().ToList();
+            var found = files.Select(x => x.Item.OfficialRating ?? string.Empty).Distinct().ToList();
+            var genres = files.SelectMany(x => x.Item.Genres).Distinct().ToList();
             return new
             {
                 id = face.File.Id.ToString("N"),
-                title = Titles.Tidy(face.Item!.Name ?? string.Empty),
+                title = Titles.Tidy(face.Item.Name ?? string.Empty),
                 author = FactsOf(face.Item).Author is { Length: > 0 } a ? a : way.FirstOrDefault() ?? string.Empty,
                 series = way.Length > 2 ? way[1] : string.Empty,
                 rating = found.Count == 1 ? found[0] : found.FirstOrDefault(r => r.Length > 0),
                 genres,
                 hint = found.All(r => r.Length == 0) ? ratings.Hint(genres) : null,
             };
-        }).OfType<object>().ToList();
+        }).ToList();
 
         var accounts = _users.GetUsers().Select(u => new
         {
@@ -162,7 +163,7 @@ public class RatingsController(Ratings ratings, Shelf shelf, ILibraryManager lib
         HashSet<Guid> wanted = [.. change.Ids];
 
         // a book is rated as a whole; what is not a book is left alone
-        var files = shelf.Everything().Where(t => t.Files.Any(f => wanted.Contains(f.Id))).SelectMany(t => t.Files.Select(f => f.Id)).ToList();
+        var files = shelf.Everything().Titles.Where(t => t.Files.Any(f => wanted.Contains(f.Id))).SelectMany(t => t.Files.Select(f => f.Id)).ToList();
         if (files.Count == 0) { return NotFound(); }
         await ratings.Set(files, rating).ConfigureAwait(false);
         return NoContent();
