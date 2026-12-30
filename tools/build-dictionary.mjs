@@ -4,7 +4,7 @@
 // Install both with --ignore-scripts: the second one's unpacking step is outdated and not needed.
 // WordNet has no small words such as "of"; those are in tools/small-words.txt.
 // The two word lists are only needed for this, so they are not among the packages of the project:
-//   npm install --no-save wordnet-db@3.1.14 wndb-with-exceptions@3.0.2
+//   npm install --no-save --ignore-scripts wordnet-db@3.1.14 wndb-with-exceptions@3.0.2
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
@@ -27,7 +27,7 @@ for (const [file, kind] of Object.entries(KINDS)) {
         // "a definition; another remark; "an example""  ->  the definition, with its first example
         const meanings = offsets.slice(0, MOST).map(o => glossAt(+o)).map(g => {
             const parts = g.split(/;\s*(?=")/), example = parts[1]?.replace(/^"|"[^"]*$/g, '')
-            return parts[0].trim() + (example && example.length < 110 ? ` (“${example}”)` : '')
+            return parts[0].trim() + (example && example.length < 110 ? ` (â€œ${example}â€)` : '')
         })
         words.get(p[0])?.push([kind, meanings, common]) ?? words.set(p[0], [[kind, meanings, common]])
     }
