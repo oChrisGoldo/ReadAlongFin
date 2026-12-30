@@ -13,7 +13,7 @@
         "changelog": "First public version. Every word is marked as it is spoken and the pages turn with the voice; bookmarks, highlights, notes, search, an offline dictionary, who is who, reading history; a listening screen for audiobooks; age ratings for books.",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/oChrisGoldo/ReadAlongFin/releases/download/v0.11.0/readalongfin_0.11.0.0.zip",
-        "checksum": "e6dc1462441d438f9500cc3957c003cb",
+        "checksum": "cebf010d8d85de3e19cb04084d94bac5",
         "timestamp": "2026-12-30T00:00:00Z"
       }
     ]
