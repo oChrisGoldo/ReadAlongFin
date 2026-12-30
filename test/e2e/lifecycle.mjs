@@ -5,6 +5,7 @@ import { DEV } from '../../paths.mjs'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, openSync, closeSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { JellyfinStore } from '../../src/store.js'
 
 const ROOT = join(DEV, 'jellyfin-test'), POC = join(DEV, 'poc')
@@ -61,9 +62,9 @@ await test('the record on a real server: other data stays, no home page settings
     await store.save({ v: 1, fraction: 0.2, updated: new Date().toISOString() })
     const now = (await json('GET', url, T)).CustomPrefs
     assert(now.bookmarks === '[1]' && JSON.parse(now.position).fraction === 0.2, JSON.stringify(now))
-    const rows = execFileSync('python', ['-c', `import sqlite3,sys;c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);print(c.execute("select count(*) from HomeSection h join DisplayPreferences d on d.Id=h.DisplayPreferencesId where d.Client='ReadAlongFin'").fetchone()[0])`, join(ROOT, 'data', 'data', 'jellyfin.db').replaceAll('\\', '/')], { encoding: 'utf8' }).trim()
+    const db = new DatabaseSync(join(ROOT, 'data', 'data', 'jellyfin.db'), { readOnly: true }), rows = db.prepare("select count(*) n from HomeSection h join DisplayPreferences d on d.Id=h.DisplayPreferencesId where d.Client='ReadAlongFin'").get().n; db.close()
     await json('POST', url, T, { ...old, CustomPrefs: old.CustomPrefs?.position ? { position: old.CustomPrefs.position } : {} })
-    assert(rows === '0', `${rows} home page rows were stored for our client`)
+    assert(rows === 0, `${rows} home page rows were stored for our client`)
 })
 await test('restarted from the dashboard three times: the reader is offered every time', async () => {
     for (let i = 1; i <= 3; i++) { await restart(); assert(await inPage() && await inConfig(), `gone after restart ${i}`) }

@@ -65,9 +65,9 @@ export function findTextRange(doc, directive) {
     return range
 }
 
-/** Element or Range for an entry, or null. */
+/** Element or Range for an entry, or null. No document: its page has just gone. */
 export function resolveFragment(doc, fragment) {
-    if (!fragment) return null
+    if (!fragment || !doc) return null
     const directive = parseTextDirective(fragment)
     if (directive) return findTextRange(doc, directive)
     return doc.getElementById(fragment)

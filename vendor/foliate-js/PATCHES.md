@@ -42,3 +42,7 @@ Files are unmodified except:
    turned, scrolled to the empty page beyond it and threw `Cannot read properties of undefined (reading 'load')`. The page
    stays now. Found by test/systems/stress.mjs.
    Suitable for upstreaming.
+
+9. `paginator.js`, `#display()`: a section whose iframe has gone by the time it could be shown (the book was closed) is left
+   alone; `anchor()` was called without a document. Found by test/systems/stress.mjs.
+   Suitable for upstreaming.

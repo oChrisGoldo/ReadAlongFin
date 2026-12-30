@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { DOMParser } from '@xmldom/xmldom'
 import { parseClock, formatClock } from '../../src/clock.js'
 import { buildTimeline, resolvePath } from '../../src/timeline.js'
-import { parseTextDirective } from '../../src/fragments.js'
+import { parseTextDirective, resolveFragment } from '../../src/fragments.js'
 import { normalizePosition, newest } from '../../src/store.js'
 
 const parseXML = s => new DOMParser().parseFromString(s, 'application/xml')
@@ -168,4 +168,9 @@ test('lines before the first one that was recognized are not sure; a book withou
 })
 test('a tap on the first line finds the line, not the opening before it', async () => {
     const tl = await book([[['audio-only', 's0', 0, 23], ['matched', 's0', 23, 30]]]); assert.equal(tl.findText('c0.xhtml', 's0'), 1)
+})
+
+test('a sentence is not looked for in a page that has gone', () => {
+    assert.equal(resolveFragment(null, 's12'), null)
+    assert.equal(resolveFragment(undefined, ':~:text=once'), null)
 })

@@ -1008,7 +1008,7 @@ export class Paginator extends HTMLElement {
             }))
             this.#view = view
         } else await this.#coming // readalongfin patch: another place in a section that is still on the way
-        if (turn !== this.#turn) return // readalongfin patch
+        if (turn !== this.#turn || !this.#view?.document) return // readalongfin patch
         await this.scrollToAnchor((typeof anchor === 'function'
             ? anchor(this.#view.document) : anchor) ?? 0, select)
         if (hasFocus) this.focusView()
