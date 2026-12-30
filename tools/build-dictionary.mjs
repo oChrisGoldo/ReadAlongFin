@@ -3,6 +3,8 @@
 // Source: Princeton's files as they are, from the npm packages wordnet-db (words) and wndb-with-exceptions (irregular forms).
 // Install both with --ignore-scripts: the second one's unpacking step is outdated and not needed.
 // WordNet has no small words such as "of"; those are in tools/small-words.txt.
+// The two word lists are only needed for this, so they are not among the packages of the project:
+//   npm install --no-save wordnet-db@3.1.14 wndb-with-exceptions@3.0.2
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'

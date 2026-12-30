@@ -20,9 +20,7 @@
     "esbuild": "0.28.2",
     "linkedom": "0.18.15",
     "playwright-core": "1.66.1",
-    "webcomponents.js": "0.7.24",
-    "wndb-with-exceptions": "3.0.2",
-    "wordnet-db": "3.1.14"
+    "webcomponents.js": "0.7.24"
   },
   "repository": {
     "type": "git",
