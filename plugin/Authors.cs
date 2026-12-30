@@ -62,7 +62,8 @@ public class AuthorsController(Shelf shelf, ILibraryManager libraryManager, IUse
     private const int Covers = 3;
     private static readonly StringComparer _abc = StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreSymbols);
     private static readonly BaseItemKind[] _kinds = [BaseItemKind.Book, BaseItemKind.AudioBook];
-    private static readonly ConcurrentDictionary<Guid, (DateTime Saved, string[] Names)> _known = new();
+    private static readonly ConcurrentDictionary<Guid, (DateTime Saved, DateTime At, string[] Names)> _known = new();
+    private static readonly TimeSpan _oldest = TimeSpan.FromMinutes(10); // Jellyfin saves the names after the book: what was read in between must not stay
     private readonly IUserManager _users = userManager;
 
     /// <summary>{ authors: [{ name, books, covers: [{ id, tag }] }] }, from A to Z. A name of "" stands for books without an author.</summary>
@@ -136,13 +137,13 @@ public class AuthorsController(Shelf shelf, ILibraryManager libraryManager, IUse
 
     private string[] NamesOf(BaseItem book)
     {
-        if (_known.TryGetValue(book.Id, out var k) && k.Saved == book.DateLastSaved) { return k.Names; }
+        if (_known.TryGetValue(book.Id, out var k) && k.Saved == book.DateLastSaved && DateTime.UtcNow - k.At < _oldest) { return k.Names; }
         List<string> said = [.. Library.GetPeople(book).Where(p => p.Type == PersonKind.Author).Select(p => p.Name)];
         if (said.Count == 0 && book is AudioBook a) { said.AddRange(a.AlbumArtists.Count > 0 ? a.AlbumArtists : a.Artists); }
         string[] names = [.. said.SelectMany(AuthorNames.Split).DistinctBy(AuthorNames.KeyOf)];
         if (names.Length == 0) { names = [FolderOf(book)]; }
         if (_known.Count > 200_000) { _known.Clear(); }
-        _known[book.Id] = (book.DateLastSaved, names);
+        _known[book.Id] = (book.DateLastSaved, DateTime.UtcNow, names);
         return names;
     }
 

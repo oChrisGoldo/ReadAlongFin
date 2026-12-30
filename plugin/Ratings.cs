@@ -143,14 +143,21 @@ public class RatingsController(Ratings ratings, Shelf shelf, ILibraryManager lib
             };
         }).ToList();
 
+        // counted from the ids alone: to work out the whole shelf of every account takes minutes where there are many of both
+        int Sees(Jellyfin.Database.Implementations.Entities.User u)
+        {
+            HashSet<Guid> theirs = [.. Library.GetItemIds(new InternalItemsQuery(u) { IncludeItemTypes = [BaseItemKind.Book, BaseItemKind.AudioBook], Recursive = true })];
+            return titles.Count(t => t.Files.Any(f => theirs.Contains(f.Id)));
+        }
+
         var accounts = _users.GetUsers().Select(u => new
         {
             id = u.Id.ToString("N"),
             name = u.Username,
             limit = u.MaxParentalRatingScore,
             withoutRating = !u.GetPreferenceValues<UnratedItem>(PreferenceKind.BlockUnratedItems).Contains(UnratedItem.Book),
-            sees = shelf.Of(u.Id).Titles,
-        });
+            sees = Sees(u),
+        }).ToList();
         return new JsonResult(new { choices = ratings.Choices.Select(c => new { value = c.Value, means = c.Means }), books, accounts });
     }
 

@@ -29,6 +29,7 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
     private static readonly TimeSpan _busy = TimeSpan.FromSeconds(3); // during a scan books change all the time: then at most a tenth of it is spent here
     private static readonly TimeSpan _oldest = TimeSpan.FromMinutes(10); // what a user may see can change without a word
     private readonly ConcurrentDictionary<Guid, (long Version, DateTime At, TimeSpan Took, UserShelf Shelf)> _known = new();
+    private readonly ConcurrentDictionary<Guid, (DateTime Saved, DateTime At, List<string> Names)> _authors = new();
     private readonly Dictionary<Guid, Task<UserShelf>> _coming = [];
     private readonly SemaphoreSlim _one = new(1, 1); // one at a time looks into the books: the others find it done
     private readonly CancellationTokenSource _stop = new();
@@ -83,14 +84,6 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
         {
             logger.LogWarning(ex, "ReadAlongFin: could not look through the books"); // it is done when somebody asks
         }
-    }
-
-    public UserShelf Of(Guid userId)
-    {
-        if (Fresh(userId) is { } s) { return s; }
-        _one.Wait();
-        try { return Fresh(userId) ?? Renew(userId); }
-        finally { _one.Release(); }
     }
 
     /// <summary>What is known by then: the newest, or else what was known before, or else nothing.</summary>
@@ -215,9 +208,13 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
 
     private List<string> AuthorsOf(BaseItem item, string folder)
     {
+        // asked for every pair of the same title, for every user: remembered, but not for long, because Jellyfin saves the names after the book
+        if (_authors.TryGetValue(item.Id, out var k) && k.Saved == item.DateLastSaved && DateTime.UtcNow - k.At < _oldest) { return k.Names; }
         List<string> names = [.. library.GetPeople(item).Where(p => p.Type == PersonKind.Author).Select(p => p.Name)];
         if (item is AudioBook a) { names.AddRange(a.Artists); names.AddRange(a.AlbumArtists); }
         if (names.Count == 0 && folder.Split(Path.DirectorySeparatorChar)[0] is { Length: > 0 } first && first != folder) { names.Add(first); } // Author\Title
+        if (_authors.Count > 200_000) { _authors.Clear(); }
+        _authors[item.Id] = (item.DateLastSaved, DateTime.UtcNow, names);
         return names;
     }
 }
