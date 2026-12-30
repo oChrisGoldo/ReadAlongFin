@@ -29,7 +29,8 @@ const CSS = `
 .graVersions>[aria-current]{background:rgba(128,128,128,.25);box-shadow:inset 0 -.17em ${BLUE}}
 @media(max-width:31em){.graVersions{width:100%;container-type:inline-size}.graVersions>*{flex:1 0 0;flex-direction:column;gap:.25em;padding:.6em .1em}.graVersions b{font-size:min(.9em,5.3cqi)}.graVersions svg{width:1.6em;height:1.6em}}
 .graRating{display:flex;align-items:center;gap:.7em;width:max-content;max-width:100%;margin:-.4em 0 1.2em;color:${INK}}.graRating span{opacity:.7;white-space:nowrap}
-.graRating select{font:inherit;color:inherit;background:rgba(128,128,128,.17);border:1px solid ${LINE};border-radius:var(--gra-round,.3em);padding:.35em .5em;min-width:0}
+.graRating select{font:inherit;color:inherit;appearance:none;-webkit-appearance:none;background:rgba(128,128,128,.17) no-repeat;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 1.05em top 55%,right .7em top 55%;background-size:.36em .36em;border:1px solid ${LINE};border-radius:var(--gra-round,.3em);padding:.35em 2em .35em .6em;min-width:0;text-overflow:ellipsis}
+[dir=rtl] .graRating select{background-position:left .7em top 55%,left 1.05em top 55%;padding:.35em .6em .35em 2em}
 .graRating.none select{border-color:#e0a526}.graRating option{background:Canvas;color:CanvasText}
 @media(forced-colors:active){.graFormats,.graVersions{border:1px solid}}`
 
@@ -45,15 +46,20 @@ export function showFormats(win = globalThis) {
 
     const api = () => { const a = win.ApiClient; return a?.getCurrentUserId?.() && a.accessToken?.() ? a : null }
     const ask = a => asking ??= (async () => {
+        const user = a.getCurrentUserId()
         try {
             asked = Date.now()
-            const user = a.getCurrentUserId(), r = await win.fetch(a.getUrl(`${win.ReadAlongFinConfig.server}/Formats`), { headers: { Authorization: `MediaBrowser Token="${a.accessToken()}"` } })
+            const r = await win.fetch(a.getUrl(`${win.ReadAlongFinConfig.server}/Formats`), { headers: { Authorization: `MediaBrowser Token="${a.accessToken()}"` } })
+            if (r.status === 503) throw new Error('still looking through the books')
             const o = r.ok ? await r.json() : { books: {} }
             books = new Map(Object.entries(o.books))
             rated = o.rated ? new Map(Object.entries(o.rated)) : null // only for administrators
             ratings = o.ratings ?? []
-            whose = user
-        } catch { books ??= new Map() } // no connection: the pages stay as they are
+        } catch { // no connection: the pages stay as they are, until the server answers
+            if (whose !== user) { books = new Map(); rated = null; ratings = [] }
+            win.setTimeout(() => { asked = 0; soon() }, AGAIN)
+        }
+        whose = user
         asking = null
         look()
     })()

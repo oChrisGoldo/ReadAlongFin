@@ -13,6 +13,7 @@ namespace ReadAlongFin;
 [ApiController]
 [Route("ReadAlongFin")]
 [Authorize]
+[Unwritable]
 public partial class HistoryController(ILibraryManager libraryManager, IUserManager userManager, ILogger<HistoryController> logger)
     : BookController(libraryManager, userManager, logger)
 {
@@ -179,7 +180,7 @@ public partial class HistoryController(ILibraryManager libraryManager, IUserMana
     {
         try
         {
-            return await JsonNode.ParseAsync(Request.Body, cancellationToken: cancellationToken).ConfigureAwait(false) is JsonObject o ? (o, null) : (null, BadRequest());
+            return await JsonNode.ParseAsync(Request.Body, documentOptions: Strict, cancellationToken: cancellationToken).ConfigureAwait(false) is JsonObject o ? (o, null) : (null, BadRequest());
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or BadHttpRequestException)
         {

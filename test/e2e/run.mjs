@@ -524,7 +524,7 @@ if (synthetic) {
         const ok = await start(page, 'protected-fixture')
         const r = await outcome(page)
         await closeCtx(ctx)
-        assert(!ok && /DRM/.test(r.toasts[0]) && !r.stock && !r.leftover, JSON.stringify(r))
+        assert(ok && !r.e && r.toasts.length === 1 && /DRM/.test(r.toasts[0]) && !r.stock && !r.leftover && !r.history && r.events.includes('stopped'), JSON.stringify(r))
         return r.toasts[0]
     })
 
@@ -546,6 +546,42 @@ if (synthetic) {
             return r.stock ? 'handed over' : 'closed cleanly'
         })
     }
+
+    await test('[fixture] a finger on the first and on the last page while the screen is being turned: no empty page, no error', async () => {
+        const { ctx, page } = await newPage({ user: `u-${Math.random()}` })
+        await open(page, 'plain-fixture')
+        const swipe = (where, v) => page.evaluate(async ([w, v]) => {
+            const { view } = window.reader(), r = view.renderer
+            if (w) await view.goToFraction(w > 0 ? 0.9999 : 0)
+            r.snap(v, 0); await new Promise(f => setTimeout(f, 350)); r.snap(v, 0); await new Promise(f => setTimeout(f, 350))
+            return { page: r.page, pages: r.pages, letters: r.getContents()[0]?.doc?.body?.innerText.trim().length ?? 0 }
+        }, [where, v])
+        const seen = []
+        for (const [w, v] of [[-1, -9], [1, 9]]) for (const [i, size] of [[0, [1100, 700]], [1, [420, 800]], [2, [800, 420]], [3, [1500, 900]]]) {
+            const turning = page.setViewportSize({ width: size[0], height: size[1] })
+            seen.push({ w, ...await swipe(i ? 0 : w, v) }); await turning
+        }
+        const errors = page.__logs.filter(l => /pageerror/.test(l))
+        await closeCtx(ctx)
+        assert(!errors.length, errors.slice(0, 3).join())
+        assert(seen.every(s => s.letters && s.page >= 0.99 && s.page <= s.pages - 1.99), JSON.stringify(seen))
+        return `${seen.length} times`
+    })
+
+    await test('[fixture] keys and buttons while the place is still being looked up: nothing happens but closing, without an error', async () => {
+        const { ctx, page } = await newPage({ user: `u-${Math.random()}` })
+        await page.route('**/DisplayPreferences/**', async r => { await sleep(3000); await r.continue() })
+        const done = start(page, 'readalong-fixture')
+        await page.waitForFunction(() => document.getElementById('readAlongFin')?.shadowRoot?.querySelector('.root')?.dataset.stage === 'store-load', null, { timeout: 15000 })
+        const early = await page.evaluate(() => { const s = document.getElementById('readAlongFin').shadowRoot; for (const a of ['fwd', 'nextPage', 'bookmark', 'play', 'view']) s.querySelector(`[data-act=${a}]`).click(); return s.querySelector('audio').paused })
+        for (const k of ['ArrowRight', 'b', 'Space', 't', 'Escape']) await page.keyboard.press(k)
+        await done
+        await sleep(4500) // until the place has come after all
+        const r = await outcome(page), errors = page.__logs.filter(l => /pageerror/.test(l))
+        await closeCtx(ctx)
+        assert(early && !r.leftover && !r.history && !r.stock && r.events.includes('stopped'), JSON.stringify(r))
+        assert(!errors.length, errors.join())
+    })
 
     await test('[fixture] missing audio: told once, text stays readable, other chapters still play', async () => {
         const { ctx, page } = await newPage({ user: `u-${Math.random()}` })

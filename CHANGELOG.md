@@ -10,6 +10,10 @@ The first version for everybody. Before this it only ran on my own server.
 - Administrators can see how much people saved and delete all of it, without reading any of it.
 - Accounts without "Allow media playback" can read a read-along but not listen to it, like everywhere else in Jellyfin.
 - Tidying the names of audiobooks is off until you switch it on, because it changes your library.
+- A file that is damaged, or is not a book at all, says so instead of opening an empty page.
+- When the server can't save a note (full disk, wrong owner of the folder), your device keeps it and tries again.
+- Thousands of books are fine: nobody waits while the plugin looks through them for the first time.
+- Fields in the settings can be read in Safari with a dark theme.
 - The settings fit on very small phones.
 - The spoken sentence can be seen in Windows high contrast mode.
 

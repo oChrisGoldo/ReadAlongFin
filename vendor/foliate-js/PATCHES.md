@@ -37,3 +37,8 @@ Files are unmodified except:
 7. `paginator.js`, `#goTo()` / `#display()`: a section that cannot be loaded (no connection) leaves the page as it is and
    sends `load-failed`. Before, the paginator lost its place (`#index` was undefined) and no page could be turned.
    Suitable for upstreaming.
+
+8. `paginator.js`, `snap()`: a finger that lets go on the first or the last page of the book, just after the screen was
+   turned, scrolled to the empty page beyond it and threw `Cannot read properties of undefined (reading 'load')`. The page
+   stays now. Found by test/systems/stress.mjs.
+   Suitable for upstreaming.

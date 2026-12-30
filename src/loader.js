@@ -6,7 +6,7 @@
 // works against Jellyfin's existing authenticated /Items/{id}/Download endpoint.
 
 import {
-    configure, ZipReader, BlobReader, HttpReader, TextWriter, BlobWriter,
+    configure, ZipReader, BlobReader, HttpReader, TextWriter, BlobWriter, ERR_BAD_FORMAT, ERR_EOCDR_NOT_FOUND,
 } from '@zip.js/zip.js'
 
 configure({ useWebWorkers: false })
@@ -95,9 +95,15 @@ class ZipLoader {
     }
 }
 
+/** No reader can open this: it is no use to hand it on to another one. */
+export const unreadable = why => Object.assign(new Error(why), { unreadable: true })
+
 export async function openBlob(blob) {
     const reader = new ZipReader(new BlobReader(blob))
-    return new ZipLoader(reader, await reader.getEntries(), { mode: 'blob', size: blob.size })
+    const entries = await reader.getEntries().catch(e => {
+        throw [ERR_BAD_FORMAT, ERR_EOCDR_NOT_FOUND].includes(e?.message) ? unreadable('the file is damaged, or it is not an EPUB') : e
+    })
+    return new ZipLoader(reader, entries, { mode: 'blob', size: blob.size })
 }
 
 /**

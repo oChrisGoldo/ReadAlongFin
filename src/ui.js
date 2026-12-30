@@ -104,7 +104,9 @@ footer { border-top: 1px solid var(--line); padding: 6px 10px; padding-bottom: m
 .sleep span:empty { display: none; }
 .controls .play { width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: #101210; }
 .controls .play svg { width: 26px; height: 26px; }
-select { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--line); border-radius: 8px; height: 34px; padding: 0 6px; }
+/* with an arrow of our own: Safari paints its own white field otherwise, under the light letters of a dark theme */
+select { font: inherit; color: inherit; appearance: none; -webkit-appearance: none; background: var(--btn) no-repeat; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 14px top 55%, right 9px top 55%; background-size: 5px 5px; border: 1px solid var(--line); border-radius: 8px; height: 34px; padding: 0 24px 0 9px; text-overflow: ellipsis; }
 .status, .time-left { font-size: 12px; color: var(--muted); min-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
 .status:empty { display: none; }
 .menu { position: absolute; bottom: calc(100% + 8px); left: 10px; z-index: 6; display: grid; min-width: 190px; padding: 6px; border-radius: 12px;
@@ -192,7 +194,7 @@ input[type=search] { font-size: 16px; } textarea { font-size: 16px; resize: vert
 .root[data-view=listen] .main button svg { width: 38px; height: 38px; }
 .root[data-view=listen] .main .play { width: min(96px, 23vw); height: min(96px, 23vw); }
 .root[data-view=listen] .main .play svg { width: 50px; height: 50px; }
-.root[data-view=listen] :is(.sleep, .big, .controls select) { height: 52px; min-width: 64px; font-size: 16px; background: var(--btn); border: 1px solid var(--line); border-radius: 12px; }
+.root[data-view=listen] :is(.sleep, .big, .controls select) { height: 52px; min-width: 64px; font-size: 16px; background-color: var(--btn); border: 1px solid var(--line); border-radius: 12px; }
 .root[data-view=listen] .time-left { font-size: 13.5px; }
 @media (orientation: landscape) and (max-height: 560px) {
   .root[data-view=listen] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.25fr); }

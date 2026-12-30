@@ -297,6 +297,12 @@ that can write nothing but its settings, one core with 1 GB, and a server behind
     node test\systems\systems.mjs [--only docker-12.4,arm] [--keep]     # --clean removes what is left
     node test\systems\clients.mjs                                     # 18 browsers and screens, on a server that was kept
 
+What happens when nobody reads the instructions, and rough treatment. Both use the same address for the catalog as the tests above,
+so run one after the other:
+
+    node test\systems\careless.mjs [--only old,steps,books]            # steps left out or in the wrong order, nonsense in the settings, 40 broken or odd books
+    node test\systems\stress.mjs [--only monkey,faults,garbage,load,big] [--minutes 2] [--seed 1]     # everything pressed at random, a server that goes away, 3,000 broken requests, 40 people, 4,000 books
+
 The workflow itself, on one short book in its own folder (about 1 minute):
 
     powershell -ExecutionPolicy Bypass -File test\e2e\pipeline-hold.ps1

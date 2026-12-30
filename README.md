@@ -80,6 +80,19 @@ Already have EPUB 3 books with Media Overlays from somewhere else? Those work as
 
 Works in the browser and in the Jellyfin Android app. TV apps can't show it, because they don't use Jellyfin's web pages.
 
+### If something doesn't work
+
+| What you see | What to do |
+| --- | --- |
+| ReadAlongFin is not in the catalog | Your Jellyfin is older than 12.0, or there is a typo in the address. |
+| Books still open in the old reader | File Transformation is missing, or Jellyfin wasn't restarted after you installed both. The plugin's page tells you which one it is. Then press Ctrl + F5. |
+| Your books don't show up in Jellyfin at all | The library has to be of the type *Books*. *Mixed*, *Music* and *Movies* don't list them. |
+| "The file is damaged, or it is not an EPUB" | The copy broke off, or it's a different kind of file with `.epub` at the end. Copy or download it again. |
+| "The narration audio for this book was not found" | The audiobook was moved. Put its new folder into *Audiobook folders* on the plugin's page. |
+
+Don't worry about breaking Jellyfin. The tests leave out steps, do them in the wrong order, fill in nonsense and open broken books, and
+at worst you are back in the standard reader.
+
 ### What I tested
 
 The plugin was installed from its catalog on a fresh Jellyfin on each of these, and then used:
@@ -95,6 +108,9 @@ The plugin was installed from its catalog on a fresh Jellyfin on each of these, 
 | Behind nginx with HTTPS and a base URL | works |
 | Windows | works, that's what I run |
 | macOS server | not tested, I don't have one |
+
+Then I was mean to it: 40 people at once, a library of 4,000 books, more than 40 broken or odd files, a server that goes away in the
+middle of a sentence, and a robot that presses everything at random for minutes. That found a few bugs, and they are fixed.
 
 For reading: Edge and Chrome, Firefox, the engine of Safari, and screen sizes from a 320-pixel phone to a 4K monitor. The iPhone and
 iPad results come from a simulator. If you have a real one, I'd love to hear how it goes.
@@ -135,6 +151,11 @@ I came up with this and decide how it works, and I use it every day on my own se
 Found something broken? Open an issue and tell me what you did and what happened.
 
 Want to work on the code? Start with [Developing](docs/DEVELOPING.md).
+
+## Support
+
+This is free and stays free. If it makes your evenings better, you can [buy me a coffee on Ko-fi](https://ko-fi.com/ochrisgoldo). And if
+you have a second coffee to give, send it to [Storyteller](https://opencollective.com/storyteller).
 
 ## License and thanks
 

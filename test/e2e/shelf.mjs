@@ -202,6 +202,13 @@ try {
         await page.evaluate(h => { location.hash = h }, `#/details?id=${F.ra1.Id}&serverId=${admin.ServerId}`); await page.waitForSelector(`${PAGE} .graVersions`); await page.goBack(); await page.waitForSelector(`${PAGE} .graFormats`); await sleep(400); assert(asked.length - before <= 2, 'asked again'); assert((await cards()).every(c => c.n === 1), 'twice or missing after going back')
         const film = (await json('GET', `/Items?userId=${U}&recursive=true&includeItemTypes=Movie&limit=1`, T)).Items[0]; if (film) { await go(`#/details?id=${film.Id}&serverId=${admin.ServerId}`, `${PAGE} .mainDetailButtons`); await sleep(1200); assert(await page.locator(`${PAGE} .graVersions,${PAGE} .graFormats`).count() === 0, 'on the page of a film') } assert(!errors.length, errors)
     })
+    await test('the server has no answer yet, or is gone: asked again after a while, not all the time, and then the symbols come', async () => {
+        for (const no of [r => r.fulfill({ status: 503 }), r => r.abort()]) {
+            const before = asked.length; await page.route('**/ReadAlongFin/Formats', no); await page.goto('about:blank'); await go(books, `${PAGE} .card[data-type="AudioBook"]`); await sleep(4000); const n = asked.length - before
+            assert(n >= 1 && n <= 2, `asked ${n} times in 4 seconds`); await page.unroute('**/ReadAlongFin/Formats'); await page.waitForSelector(`${PAGE} .graFormats`, { timeout: 25000 })
+        }
+        assert(!errors.length, errors)
+    })
     await test('switched off: no symbols, every file has its card again, without a restart', async () => {
         await config({ OneCard: false }); assert((await all('', { as: WEB })).TotalRecordCount === COUNT, 'one card'); await config({ Formats: false }); assert((await call('GET', '/ReadAlongFin/Formats', T)).status === 404)
         await go('#/home'); await page.reload(); await go(books, `${PAGE} .card[data-type="AudioBook"]`); await sleep(1200); assert(await page.locator('.graFormats').count() === 0); await config({ Formats: true, OneCard: true }); await page.reload(); await page.waitForSelector(`${PAGE} .graFormats`)

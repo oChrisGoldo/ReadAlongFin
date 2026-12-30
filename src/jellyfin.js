@@ -145,14 +145,14 @@ export function createPlayerClass({ loadApi }) {
             await playbackManager.play({ items: [item], startPositionTicks: item.UserData?.PlaybackPositionTicks || 0 })
         }
 
-        /** Anything that stops our reader from opening ends in Jellyfin's own reader, not in a dead end. */
+        /** Anything that stops our reader from opening ends in Jellyfin's own reader, not in a dead end. What no reader can open is said. */
         async _useStockReader(item, options, reason) {
             const { events: Events, playbackManager, toast } = this.deps
             if (!reason?.standard) console.error('[ReadAlongFin] could not open book', reason)
             Events?.trigger(this, 'stopped', [{ src: item }])
             if (reason?.unreadable || !playbackManager?.play) {
                 toast?.(`Could not open this book: ${reason?.message ?? reason}`)
-                throw reason
+                return
             }
             if (!reason?.standard) toast?.('The read-along reader could not open this book. Using the standard reader.')
             this._bypass = item.Id

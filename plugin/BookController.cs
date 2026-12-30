@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Jellyfin.Data;
 using Jellyfin.Data.Enums;
@@ -13,6 +14,9 @@ namespace ReadAlongFin;
 /// <summary>What every address about a book has in common: who asks, and may they see this book.</summary>
 public abstract partial class BookController(ILibraryManager libraryManager, IUserManager userManager, ILogger logger) : ControllerBase
 {
+    /// <summary>For what a browser sends. The same name twice is a mistake, and is answered as one.</summary>
+    protected static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
+
     protected ILibraryManager Library { get; } = libraryManager;
 
     protected ILogger Log { get; } = logger;
@@ -48,7 +52,7 @@ public abstract partial class BookController(ILibraryManager libraryManager, IUs
         denied = NotFound();
 
         // null when the item does not exist OR this user may not see it: both look the same from outside
-        var item = Library.GetItemById<BaseItem>(itemId, userId);
+        var item = itemId == Guid.Empty ? null : Library.GetItemById<BaseItem>(itemId, userId);
         if (item?.Path is null || !System.IO.File.Exists(item.Path))
         {
             return false;

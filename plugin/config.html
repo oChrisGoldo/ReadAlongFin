@@ -67,6 +67,7 @@
         <p class="fieldDescription">Uninstalling the plugin leaves these where they are, so they are there again if it comes back. To leave nothing behind, delete them here first. When a user is removed from Jellyfin, theirs go too. Jellyfin's own progress bars belong to Jellyfin and stay.</p>
         <button type="button" class="raised emby-button graForget" style="padding:.7em 1.2em;font:inherit;cursor:pointer">Delete them all</button>
       </div>
+      <p class="fieldDescription" style="margin-top:3em">ReadAlongFin is free. <a href="https://github.com/oChrisGoldo/ReadAlongFin" target="_blank" rel="noopener noreferrer" class="button-link emby-button">Help and code</a> · <a href="https://ko-fi.com/ochrisgoldo" target="_blank" rel="noopener noreferrer" class="button-link emby-button">Support it on Ko-fi</a></p>
     </div>
   </div>
   <script>
@@ -105,7 +106,7 @@
         $('.graBooks').hidden = false;
       }
       // ---------- age ratings ----------
-      var rates = null, FIELD = 'font:inherit;padding:.4em .5em;max-width:13em;background:rgba(128,128,128,.17);color:inherit;border:1px solid rgba(128,128,128,.45);border-radius:.3em';
+      var rates = null, FIELD = 'font:inherit;padding:.4em 2em .4em .6em;max-width:13em;appearance:none;-webkit-appearance:none;text-overflow:ellipsis;background:rgba(128,128,128,.17) no-repeat;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 1.05em top 55%,right .7em top 55%;background-size:.36em .36em;color:inherit;border:1px solid rgba(128,128,128,.45);border-radius:.3em';
       function option(text, value) { var o = el('option', text, 'background:Canvas;color:CanvasText'); o.value = value; return o; } // readable in every theme
       function choice(now, first) {
         var s = el('select', '', FIELD), known = !now;
@@ -152,7 +153,7 @@
           r.books.forEach(function (b) { if (b.rating) used[b.rating] = (used[b.rating] || 0) + 1; });
           show.textContent = '';
           [['', 'All books'], ['none', 'Not rated (' + without + ')']].concat(Object.keys(used).map(function (k) { return [k, k + ' (' + used[k] + ')']; })).forEach(function (c) { show.appendChild(option(c[1], c[0])); });
-          show.style.cssText = FIELD + ';padding:.6em';
+          show.style.cssText = FIELD + ';padding:.6em 2em .6em .6em';
           show.value = was; if (show.selectedIndex < 0) show.value = '';
           // who is held back by a rating, and by none
           var acc = $('.graAccounts'); acc.textContent = '';
@@ -213,6 +214,8 @@
           if (c.WorkflowStatus) ApiClient.getJSON(ApiClient.getUrl('ReadAlongFin/Status')).then(show, function () { /* not written yet: only the settings are shown */ });
         });
       });
+      // Windows puts quotation marks around a path that is copied from a folder window
+      var plain = function (s) { return s.trim().replace(/^"(.*)"$/, '$1').trim(); };
       $('.graForm').addEventListener('submit', function (e) {
         e.preventDefault();
         Dashboard.showLoadingMsg();
@@ -220,8 +223,9 @@
           c.Enabled = $('.graEnabled').checked;
           c.Audiobooks = $('.graAudiobooks').checked;
           c.Formats = $('.graFormatsOn').checked; c.OneCard = $('.graOneCard').checked; c.TidyNames = $('.graTidyNames').checked; c.BooksFirst = $('.graBooksFirst').checked;
-          c.AudioRoots = $('#graRoots').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
-          c.WorkflowStatus = $('#graStatus').value.trim();
+          c.AudioRoots = $('#graRoots').value.split('\n').map(plain).filter(Boolean);
+          c.WorkflowStatus = plain($('#graStatus').value);
+          $('#graRoots').value = c.AudioRoots.join('\n'); $('#graStatus').value = c.WorkflowStatus;
           return ApiClient.updatePluginConfiguration(id, c);
         }).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); return loadTrouble(); });
         return false;

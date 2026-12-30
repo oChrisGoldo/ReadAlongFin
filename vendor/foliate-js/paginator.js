@@ -208,7 +208,7 @@ const setStylesImportant = (el, styles) => {
 }
 
 class View {
-    #abandon // gold-readalong patch
+    #abandon // readalongfin patch
     #observer = new ResizeObserver(() => this.expand())
     #element = document.createElement('div')
     #iframe = document.createElement('iframe')
@@ -254,7 +254,7 @@ class View {
     async load(src, afterLoad, beforeRender) {
         if (typeof src !== 'string') throw new Error(`${src} is not string`)
         return new Promise(resolve => {
-            this.#abandon = resolve // gold-readalong patch: see destroy()
+            this.#abandon = resolve // readalongfin patch: see destroy()
             this.#iframe.addEventListener('load', () => {
                 const doc = this.document
                 afterLoad?.(doc)
@@ -285,7 +285,7 @@ class View {
         })
     }
     render(layout) {
-        if (!layout || !this.document?.body) return // gold-readalong patch: still loading; load() renders once it is there
+        if (!layout || !this.document?.body) return // readalongfin patch: still loading; load() renders once it is there
         this.#column = layout.flow !== 'scrolled'
         this.#layout = layout
         if (this.#column) this.columnize(layout)
@@ -418,8 +418,8 @@ class View {
         return this.#overlayer
     }
     destroy() {
-        if (this.document?.body) this.#observer.unobserve(this.document.body) // gold-readalong patch: body is null while a section is still loading
-        this.#abandon?.() // gold-readalong patch: a removed iframe never fires 'load', so whoever waits would wait forever
+        if (this.document?.body) this.#observer.unobserve(this.document.body) // readalongfin patch: body is null while a section is still loading
+        this.#abandon?.() // readalongfin patch: a removed iframe never fires 'load', so whoever waits would wait forever
     }
 }
 
@@ -444,8 +444,8 @@ export class Paginator extends HTMLElement {
     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
     #justAnchored = false
     #locked = false // while true, prevent any further navigation
-    #turn = 0 // gold-readalong patch: only the newest navigation counts
-    #coming = null // gold-readalong patch: settles when the section on the way has come up
+    #turn = 0 // readalongfin patch: only the newest navigation counts
+    #coming = null // readalongfin patch: settles when the section on the way has come up
     #styles
     #styleMap = new WeakMap()
     #mediaQuery = matchMedia('(prefers-color-scheme: dark)')
@@ -625,7 +625,7 @@ export class Paginator extends HTMLElement {
         })
 
         this.#mediaQueryListener = () => {
-            if (!this.#view?.document?.body) return // gold-readalong patch: still loading; load() sets it
+            if (!this.#view?.document?.body) return // readalongfin patch: still loading; load() sets it
             this.#background.style.background = getBackground(this.#view.document)
         }
         this.#mediaQuery.addEventListener('change', this.#mediaQueryListener)
@@ -807,15 +807,19 @@ export class Paginator extends HTMLElement {
             element[scrollProp] + delta))
     }
     snap(vx, vy) {
+        if (!this.#view?.document?.body) return // readalongfin patch: closed, or still loading
         const velocity = this.#vertical ? vy : vx
         const [offset, a, b] = this.#scrollBounds
         const { start, end, pages, size } = this
         const min = Math.abs(offset) - a
         const max = Math.abs(offset) + b
         const d = velocity * (this.#rtl ? -size : size)
-        const page = Math.floor(
+        let page = Math.floor(
             Math.max(min, Math.min(max, (start + end) / 2
                 + (isNaN(d) ? 0 : d))) / size)
+        // readalongfin patch: before the first and after the last page of the book there is nothing
+        if (page <= 0 && this.#adjacentIndex(-1) == null) page = 1
+        else if (page >= pages - 1 && this.#adjacentIndex(1) == null) page = Math.max(1, pages - 2)
 
         this.#scrollToPage(page, 'snap').then(() => {
             const dir = page <= 0 ? -1 : page >= pages - 1 ? 1 : null
@@ -955,7 +959,7 @@ export class Paginator extends HTMLElement {
             this.start - size, this.end - size, this.#getRectMapper())
     }
     #afterScroll(reason) {
-        if (!this.#view?.document?.body) return // gold-readalong patch: the section is still loading, nothing is visible yet
+        if (!this.#view?.document?.body) return // readalongfin patch: the section is still loading, nothing is visible yet
         const range = this.#getVisibleRange()
         this.#lastVisibleRange = range
         // don't set new anchor if relocation was to scroll to anchor
@@ -975,10 +979,10 @@ export class Paginator extends HTMLElement {
         this.dispatchEvent(new CustomEvent('relocate', { detail }))
     }
     async #display(promise) {
-        const turn = ++this.#turn // gold-readalong patch
+        const turn = ++this.#turn // readalongfin patch
         const { index, src, anchor, onLoad, select, failed } = await promise
-        if (turn !== this.#turn) return // gold-readalong patch: somebody wants to go elsewhere by now
-        if (failed) return this.dispatchEvent(new CustomEvent('load-failed', { detail: failed })) // gold-readalong patch: the page stays
+        if (turn !== this.#turn) return // readalongfin patch: somebody wants to go elsewhere by now
+        if (failed) return this.dispatchEvent(new CustomEvent('load-failed', { detail: failed })) // readalongfin patch: the page stays
         this.#index = index
         const hasFocus = this.#view?.document?.hasFocus()
         if (src) {
@@ -995,7 +999,7 @@ export class Paginator extends HTMLElement {
             }
             const beforeRender = this.#beforeRender.bind(this)
             await (this.#coming = view.load(src, afterLoad, beforeRender))
-            if (this.#view !== view) return // gold-readalong patch: another navigation replaced this one
+            if (this.#view !== view) return // readalongfin patch: another navigation replaced this one
             this.dispatchEvent(new CustomEvent('create-overlayer', {
                 detail: {
                     doc: view.document, index,
@@ -1003,8 +1007,8 @@ export class Paginator extends HTMLElement {
                 },
             }))
             this.#view = view
-        } else await this.#coming // gold-readalong patch: another place in a section that is still on the way
-        if (turn !== this.#turn) return // gold-readalong patch
+        } else await this.#coming // readalongfin patch: another place in a section that is still on the way
+        if (turn !== this.#turn) return // readalongfin patch
         await this.scrollToAnchor((typeof anchor === 'function'
             ? anchor(this.#view.document) : anchor) ?? 0, select)
         if (hasFocus) this.focusView()
@@ -1026,7 +1030,7 @@ export class Paginator extends HTMLElement {
                 .catch(e => {
                     console.warn(e)
                     console.warn(new Error(`Failed to load section ${index}`))
-                    return { failed: { index } } // gold-readalong patch
+                    return { failed: { index } } // readalongfin patch
                 }))
         }
     }
@@ -1072,10 +1076,10 @@ export class Paginator extends HTMLElement {
         if (this.#locked) return
         this.#locked = true
         const prev = dir === -1
-        try { // gold-readalong patch: whatever happens, the lock has to open again
+        try { // readalongfin patch: whatever happens, the lock has to open again
             const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
             const index = this.#adjacentIndex(dir)
-            if (shouldGo && index != null) await this.#goTo({ // gold-readalong patch: there may be no such section
+            if (shouldGo && index != null) await this.#goTo({ // readalongfin patch: there may be no such section
                 index,
                 anchor: prev ? () => 1 : () => 0,
             })
@@ -1123,12 +1127,12 @@ export class Paginator extends HTMLElement {
 
         // NOTE: needs `requestAnimationFrame` in Chromium
         requestAnimationFrame(() => {
-            if (this.#view?.document?.body) // gold-readalong patch: by then another section may be loading
+            if (this.#view?.document?.body) // readalongfin patch: by then another section may be loading
                 this.#background.style.background = getBackground(this.#view.document)
         })
 
         // needed because the resize observer doesn't work in Firefox
-        this.#view?.document?.fonts?.ready?.then(() => { if (this.#view?.document?.body) this.#view.expand() }) // gold-readalong patch: closed or replaced
+        this.#view?.document?.fonts?.ready?.then(() => { if (this.#view?.document?.body) this.#view.expand() }) // readalongfin patch: closed or replaced
     }
     focusView() {
         this.#view.document.defaultView.focus()

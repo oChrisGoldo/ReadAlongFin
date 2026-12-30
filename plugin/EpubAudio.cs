@@ -62,7 +62,7 @@ public static class EpubAudio
             }
         }
 
-        if (_cache.Count > 5000)
+        if (_cache.Count > 200_000) // more than any library: with less, a large one would be read again and again
         {
             _cache.Clear();
         }

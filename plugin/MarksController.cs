@@ -13,6 +13,7 @@ namespace ReadAlongFin;
 [ApiController]
 [Route("ReadAlongFin")]
 [Authorize]
+[Unwritable]
 public partial class MarksController(ILibraryManager libraryManager, IUserManager userManager, ILogger<MarksController> logger)
     : BookController(libraryManager, userManager, logger)
 {
@@ -52,7 +53,7 @@ public partial class MarksController(ILibraryManager libraryManager, IUserManage
         JsonObject? mark;
         try
         {
-            mark = await JsonNode.ParseAsync(Request.Body, cancellationToken: cancellationToken).ConfigureAwait(false) as JsonObject;
+            mark = await JsonNode.ParseAsync(Request.Body, documentOptions: Strict, cancellationToken: cancellationToken).ConfigureAwait(false) as JsonObject;
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or BadHttpRequestException)
         {

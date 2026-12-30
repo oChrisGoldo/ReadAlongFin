@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
@@ -7,6 +8,7 @@ using MediaBrowser.Controller.Providers;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -21,12 +23,15 @@ namespace ReadAlongFin;
 public sealed record UserShelf(IReadOnlyDictionary<Guid, Guid?[]> Books, HashSet<Guid> Hidden, int Titles, IReadOnlyDictionary<Guid, string> Rated);
 
 /// <summary>Knows for every user which books exist as an EPUB, an audiobook and a read-along. Worked out when asked for, kept until a book comes or goes.</summary>
-public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<Shelf> logger) : IHostedService
+/// <remarks>The first time, every EPUB has to be looked into. With thousands of them on a slow disk that takes minutes, so nobody who asks for a list of books waits for it.</remarks>
+public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<Shelf> logger) : IHostedService, IDisposable
 {
     private static readonly TimeSpan _busy = TimeSpan.FromSeconds(3); // during a scan books change all the time
     private static readonly TimeSpan _oldest = TimeSpan.FromMinutes(10); // what a user may see can change without a word
     private readonly ConcurrentDictionary<Guid, (long Version, DateTime At, UserShelf Shelf)> _known = new();
-    private readonly Lock _lock = new();
+    private readonly Dictionary<Guid, Task<UserShelf>> _coming = [];
+    private readonly SemaphoreSlim _one = new(1, 1); // one at a time looks into the books: the others find it done
+    private readonly CancellationTokenSource _stop = new();
     private static readonly BaseItemKind[] _kinds = [BaseItemKind.Book, BaseItemKind.AudioBook];
     private long _version;
 
@@ -35,11 +40,13 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
         library.ItemAdded += OnChange;
         library.ItemUpdated += OnChange;
         library.ItemRemoved += OnChange;
+        _ = Task.Run(LookAround, CancellationToken.None);
         return Task.CompletedTask;
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
+        _stop.Cancel();
         library.ItemAdded -= OnChange;
         library.ItemUpdated -= OnChange;
         library.ItemRemoved -= OnChange;
@@ -51,18 +58,69 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
         if (e.Item is Book or AudioBook or CollectionFolder) { Interlocked.Increment(ref _version); }
     }
 
+    public void Dispose()
+    {
+        _one.Dispose();
+        _stop.Dispose();
+    }
+
+    /// <summary>Once after every start, in the background: whoever comes first finds it done.</summary>
+    private async Task LookAround()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15), _stop.Token).ConfigureAwait(false);
+            if (Plugin.Instance?.Configuration is not { Enabled: true, Formats: true }) { return; }
+            var time = Stopwatch.StartNew();
+            var titles = Everything().Count;
+            logger.LogInformation("ReadAlongFin: looked through {Titles} books in {Seconds:0.0} s", titles, time.Elapsed.TotalSeconds);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // the server stops
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "ReadAlongFin: could not look through the books"); // it is done when somebody asks
+        }
+    }
+
     public UserShelf Of(Guid userId)
     {
         if (Fresh(userId) is { } s) { return s; }
-        lock (_lock) // the pages of a browser ask all at once
+        _one.Wait();
+        try { return Fresh(userId) ?? Renew(userId); }
+        finally { _one.Release(); }
+    }
+
+    /// <summary>What is known by then: the newest, or else what was known before, or else nothing.</summary>
+    public async Task<UserShelf?> Within(Guid userId, TimeSpan patience)
+    {
+        if (Fresh(userId) is { } s) { return s; }
+        Task<UserShelf>? coming;
+        lock (_coming) // the pages of a browser ask all at once
         {
-            if (Fresh(userId) is { } done) { return done; }
-            var version = Interlocked.Read(ref _version);
-            var shelf = Build(userId);
-            if (_known.Count > 200) { _known.Clear(); }
-            _known[userId] = (version, DateTime.UtcNow, shelf);
-            return shelf;
+            if (!_coming.TryGetValue(userId, out coming) || coming.IsCompleted) { _coming[userId] = coming = Task.Run(() => Later(userId)); }
         }
+
+        return await Task.WhenAny(coming, Task.Delay(patience)).ConfigureAwait(false) == coming ? await coming.ConfigureAwait(false)
+            : _known.TryGetValue(userId, out var k) ? k.Shelf : null;
+    }
+
+    private async Task<UserShelf> Later(Guid userId)
+    {
+        await _one.WaitAsync(_stop.Token).ConfigureAwait(false);
+        try { return Fresh(userId) ?? Renew(userId); }
+        finally { _one.Release(); }
+    }
+
+    private UserShelf Renew(Guid userId)
+    {
+        var version = Interlocked.Read(ref _version);
+        var shelf = Build(userId);
+        if (_known.Count > 200) { _known.Clear(); }
+        _known[userId] = (version, DateTime.UtcNow, shelf);
+        return shelf;
     }
 
     private UserShelf? Fresh(Guid userId)
@@ -92,16 +150,24 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
     }
 
     /// <summary>Every book on the server, whoever may see it.</summary>
-    public List<Title> Everything() => Group(library.GetItemList(new InternalItemsQuery { IncludeItemTypes = _kinds, Recursive = true, DtoOptions = new DtoOptions(false) }));
+    public List<Title> Everything()
+    {
+        _one.Wait();
+        try { return Group(library.GetItemList(new InternalItemsQuery { IncludeItemTypes = _kinds, Recursive = true, DtoOptions = new DtoOptions(false) })); }
+        finally { _one.Release(); }
+    }
 
     private List<Title> Group(IReadOnlyList<BaseItem> items)
     {
         var places = library.GetVirtualFolders().Where(v => Guid.TryParse(v.ItemId, out _)).SelectMany(v => v.Locations.Select(l => (Root: Path.TrimEndingDirectorySeparator(l), Library: Guid.Parse(v.ItemId)))).OrderByDescending(p => p.Root.Length).ToList();
         var roots = Plugin.Instance?.Configuration.AudioRoots ?? [];
         List<BookFile> files = [];
-        foreach (var i in items)
+        // a few at once: most of the time is spent waiting for the disk
+        var looked = items.Where(i => i.Path is { Length: > 0 }).AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(i => (Item: i, Format: FormatOf(i, roots, out var voice), Voice: voice)).ToList();
+        foreach (var (i, kind, voice) in looked)
         {
-            if (i.Path is not { Length: > 0 } path || FormatOf(i, roots, out var voice) is not { } format) { continue; }
+            if (kind is not { } format) { continue; }
+            var path = i.Path;
             var (root, lib) = places.FirstOrDefault(p => path.StartsWith(p.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
             var folder = root is null ? string.Empty : Path.GetDirectoryName(path[(root.Length + 1)..]) ?? string.Empty;
             files.Add(new BookFile(i.Id, format, i.Name ?? string.Empty, path, folder, lib, voice, () => AuthorsOf(i, folder)));
@@ -157,12 +223,12 @@ public class ShelfController(Shelf shelf, Ratings ratings, ILibraryManager libra
 {
     /// <summary>For the symbols: { books: { id: [EPUB, audiobook, read-along] } }, with 0 for what does not exist.</summary>
     [HttpGet("Formats")]
-    public ActionResult Formats()
+    public async Task<ActionResult> Formats()
     {
         if (!TryGetUser(out var userId, out var denied)) { return denied; }
         if (!Plugin.Instance!.Configuration.Formats) { return NotFound(); }
         Response.Headers.CacheControl = "no-store";
-        var mine = shelf.Of(userId);
+        if (await shelf.Within(userId, TimeSpan.FromSeconds(45)).ConfigureAwait(false) is not { } mine) { return StatusCode(StatusCodes.Status503ServiceUnavailable); } // the browser asks again
         var books = mine.Books.ToDictionary(b => b.Key.ToString("N"), b => b.Value.Select(id => id is { } x ? (object)x.ToString("N") : 0));
         return User.IsInRole("Administrator")
             ? new JsonResult(new { books, rated = mine.Rated.ToDictionary(r => r.Key.ToString("N"), r => r.Value), ratings = ratings.Choices.Select(c => new[] { c.Value, c.Means }) }) // they can give a rating on the page of a book
@@ -177,6 +243,7 @@ public class ShelfController(Shelf shelf, Ratings ratings, ILibraryManager libra
 /// </summary>
 public sealed class OneCard(Shelf shelf, ILogger<OneCard> logger) : IAsyncActionFilter
 {
+    private static readonly TimeSpan _patience = TimeSpan.FromSeconds(3); // then the list comes as Jellyfin has it
     private const int More = 60; // so that a row of the newest is still full
     private const string NotRated = "Not rated"; // in Jellyfin's own filter menu, below the ratings that there are
 
@@ -192,22 +259,22 @@ public sealed class OneCard(Shelf shelf, ILogger<OneCard> logger) : IAsyncAction
             {
                 var args = context.ActionArguments;
                 var one = c is { Formats: true, OneCard: true };
-                if (a.ControllerName == "Items" && Arg(args, "officialRatings") is string[] r && r.Contains(NotRated) && ShelfFor(context) is { } s)
+                if (a.ControllerName == "Items" && Arg(args, "officialRatings") is string[] r && r.Contains(NotRated) && await ShelfFor(context).ConfigureAwait(false) is { } s)
                 {
                     // Jellyfin can ask for ratings or for none, not for both at once: leave out what has another one
                     args["officialRatings"] = Array.Empty<string>();
                     args["excludeItemIds"] = (Guid[])[.. Arg(args, "excludeItemIds") as Guid[] ?? [], .. s.Rated.Where(x => !r.Contains(x.Value)).Select(x => x.Key)];
                 }
 
-                if (a.ControllerName == "Filter" && a.ActionName == "GetQueryFiltersLegacy" && Books(args)) { offer = ShelfFor(context); }
+                if (a.ControllerName == "Filter" && a.ActionName == "GetQueryFiltersLegacy" && Books(args)) { offer = await ShelfFor(context).ConfigureAwait(false); }
                 else if (!one) { }
-                else if (a.ControllerName == "Items" && a.ActionName is "GetItems" or "GetItemsByUserIdLegacy") { if (Wanted(args) && For(context) is { Count: > 0 } h) { args["excludeItemIds"] = (Guid[])[.. Arg(args, "excludeItemIds") as Guid[] ?? [], .. h]; } }
+                else if (a.ControllerName == "Items" && a.ActionName is "GetItems" or "GetItemsByUserIdLegacy") { if (Wanted(args) && await For(context).ConfigureAwait(false) is { Count: > 0 } h) { args["excludeItemIds"] = (Guid[])[.. Arg(args, "excludeItemIds") as Guid[] ?? [], .. h]; } }
                 else if (a.ControllerName == "UserLibrary" && a.ActionName is "GetLatestMedia" or "GetLatestMediaLegacy" && Books(args))
                 {
-                    hidden = For(context);
+                    hidden = await For(context).ConfigureAwait(false);
                     if (hidden is { Count: > 0 } && Arg(args, "limit") is int n) { asked = n; args["limit"] = n + Math.Min(More, hidden.Count); }
                 }
-                else if (a.ControllerName == "HomeScreen" || context.HttpContext.Request.Path.StartsWithSegments("/HomeScreen/Section")) { hidden = For(context); } // rows of the Home Screen Sections plugin
+                else if (a.ControllerName == "HomeScreen" || context.HttpContext.Request.Path.StartsWithSegments("/HomeScreen/Section")) { hidden = await For(context).ConfigureAwait(false); } // rows of the Home Screen Sections plugin
             }
         }
         catch (Exception ex)
@@ -224,10 +291,10 @@ public sealed class OneCard(Shelf shelf, ILogger<OneCard> logger) : IAsyncAction
 
     private static object? Arg(IDictionary<string, object?> args, string name) => args.TryGetValue(name, out var v) ? v : null;
 
-    private HashSet<Guid>? For(ActionExecutingContext c) => ShelfFor(c)?.Hidden;
+    private async Task<HashSet<Guid>?> For(ActionExecutingContext c) => (await ShelfFor(c).ConfigureAwait(false))?.Hidden;
 
-    private UserShelf? ShelfFor(ActionExecutingContext c)
-        => (Arg(c.ActionArguments, "userId") is Guid g && g != Guid.Empty) || Guid.TryParse(c.HttpContext.User.FindFirst("Jellyfin-UserId")?.Value, out g) ? shelf.Of(g) : null;
+    private async Task<UserShelf?> ShelfFor(ActionExecutingContext c)
+        => (Arg(c.ActionArguments, "userId") is Guid g && g != Guid.Empty) || Guid.TryParse(c.HttpContext.User.FindFirst("Jellyfin-UserId")?.Value, out g) ? await shelf.Within(g, _patience).ConfigureAwait(false) : null;
 
     private static bool Books(IDictionary<string, object?> args)
         => Arg(args, "includeItemTypes") is not BaseItemKind[] { Length: > 0 } types || types.Any(t => t is BaseItemKind.Book or BaseItemKind.AudioBook or BaseItemKind.Folder);

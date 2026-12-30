@@ -11,6 +11,7 @@ import { buildChrome, contentCss, icon, skipIcon, THEMES } from './ui.js'
 import { NarrationSource } from './parts.js'
 import { buildChapters, exactChapters, sharedSections, idPlaces, chapterAt, chapterSpan, flattenToc, inWords, SleepTimer, SLEEP_MINUTES } from './listening.js'
 import { normalizePosition, POSITION_VERSION } from './store.js'
+import { unreadable } from './loader.js'
 import { findPlace } from './restore.js'
 import { MarkBook, COLORS } from './marks.js'
 import { createNotes } from './notes.js'
@@ -130,6 +131,7 @@ export async function openReader(o) {
     // ---------- a way out while opening ----------
     const slow = setTimeout(() => { ui.standard.hidden = !o.onLeave }, 10000)
     const leaving = e => {
+        if (!o.host.isConnected) return opened() // it never opened
         const act = e.type === 'keydown' ? (e.key === 'Escape' ? 'close' : null) : e.target.closest?.('[data-act]')?.dataset.act
         if (act === 'standard') o.onLeave?.('standard')
         else if (act === 'close') o.onLeave?.('closed')
@@ -148,9 +150,16 @@ export async function openReader(o) {
     stage('epub')
     if (await isProtected(o.loader.loadText)) {
         opened()
-        throw Object.assign(new Error('it is protected by DRM'), { unreadable: true })
+        throw unreadable('it is protected by DRM')
     }
-    const book = await new EPUB({ loadText: o.loader.loadText, loadBlob: o.loader.loadBlob, getSize: o.loader.getSize }).init()
+    const container = await o.loader.loadText('META-INF/container.xml')
+    if (!container) { opened(); throw unreadable('the file is not an EPUB') }
+    const book = await new EPUB({ loadText: o.loader.loadText, loadBlob: o.loader.loadBlob, getSize: o.loader.getSize }).init().catch(async e => {
+        opened()
+        const opf = await o.loader.loadText(/full-path\s*=\s*["']([^"']+)/.exec(container)?.[1])
+        throw opf && !/<(?:[\w-]+:)?itemref[\s/>]/.test(opf) ? unreadable('there are no pages in it') : e
+    })
+    if (!book.sections.length) { opened(); throw unreadable('there are no pages in it') }
     if (!o.title) ui.title.textContent = typeof book.metadata?.title === 'string' ? book.metadata.title : (book.metadata?.title?.[0]?.value ?? '')
     // never execute publication scripts; sanitize every document before it renders
     book.transformTarget.addEventListener('load', e => { if (e.detail.isScript) e.detail.allow = false })
@@ -997,6 +1006,7 @@ export async function openReader(o) {
         export: () => notes.export(),
     }
     shadow.addEventListener('click', e => {
+        if (!state.ready) return // still opening: leaving() has the way out
         const act = e.target.closest?.('[data-act]')?.dataset.act
         if (act !== 'sleep' && !ui.menu.hidden && !e.target.closest?.('.menu')) toggleSleepMenu(false)
         if (!e.target.closest?.('.sheet')) notes.closeSheet()
@@ -1005,6 +1015,7 @@ export async function openReader(o) {
     // Jellyfin listens for keys too, and cannot see that somebody is writing in here
     shadow.addEventListener('keydown', e => { if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range' && e.key !== 'Escape') e.stopPropagation() })
     function onKey(e) {
+        if (!state.ready || state.closed) return
         if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
         const tag = e.composedPath?.()[0]?.tagName
         if (tag === 'INPUT' && e.key === 'Escape') { e.preventDefault(); return closePanels() }
