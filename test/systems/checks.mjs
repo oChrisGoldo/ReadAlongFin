@@ -12,8 +12,12 @@ export async function signIn(page, base, creds, ms = 90000) {
     await page.goto(`${base}/web/#/login`)
     const manual = page.locator('#txtManualName')
     await Promise.race([manual.waitFor({ timeout: ms }), page.locator('.btnManual:visible').waitFor({ timeout: ms }).then(() => page.locator('.btnManual:visible').click())])
-    await manual.fill(creds.name); await page.locator('#txtManualPassword').fill(creds.password); await page.locator('.manualLoginForm button[type=submit]').click()
-    await page.waitForFunction(() => !location.hash.includes('login'), null, { timeout: ms })
+    // on a slow server the form is drawn again while somebody types: then once more
+    for (let i = 0; ; i++) {
+        await manual.fill(creds.name); await page.locator('#txtManualPassword').fill(creds.password); await page.locator('.manualLoginForm button[type=submit]').click()
+        if (await page.waitForFunction(() => !location.hash.includes('login'), null, { timeout: ms / 6 }).then(() => true, () => false)) return
+        if (i > 4) throw new Error('could not sign in')
+    }
 }
 export async function openBook(page, base, id, ms = 60000) {
     // the page of the last book may still be there for a moment, with a play button of its own
