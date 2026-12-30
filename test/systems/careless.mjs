@@ -56,7 +56,8 @@ if (want('steps')) {
             await s.call('POST', url, { ...c, AudioRoots: null }).catch(() => {}); await s.call('GET', '/ReadAlongFin/Setup'); await s.call('GET', '/ReadAlongFin/Formats'); await s.call('POST', url, c); return `${x.missing.length} folders named`
         })
         await test('notes cannot be written (wrong owner of the folder): said as an error, reading goes on', async () => {
-            const b = (await s.items('Book')).find(x => /readaloud/.test(x.Path)), at = new Date().toISOString(); docker('exec', s.name, 'sh', '-c', 'rm -rf /config/plugins/configurations/ReadAlongFin; echo x > /config/plugins/configurations/ReadAlongFin')
+            let b = null; for (let i = 0; i < 60 && !b; i++) { b = (await s.items('Book')).find(x => /readaloud/.test(x.Path)); if (!b) { if (i % 15 === 0) await s.call('POST', '/Library/Refresh'); await sleep(2000) } } // all these restarts may have cut off the scan
+            const at = new Date().toISOString(); docker('exec', s.name, 'sh', '-c', 'rm -rf /config/plugins/configurations/ReadAlongFin; echo x > /config/plugins/configurations/ReadAlongFin')
             const r = await s.raw('PUT', `/ReadAlongFin/Items/${b.Id}/Marks/11111111-2222-3333-4444-555555555555`, { kind: 'bookmark', created: at, updated: at, spot: { fraction: 0.1 } }); const l = await s.raw('GET', `/ReadAlongFin/Items/${b.Id}/Marks`), h = await s.raw('GET', '/ReadAlongFin/History')
             docker('exec', s.name, 'rm', '-f', '/config/plugins/configurations/ReadAlongFin'); assert(r.status >= 500 && l.ok && h.ok, [r.status, l.status, h.status]); return `saving answers ${r.status}, reading works`
         })

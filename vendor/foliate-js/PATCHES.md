@@ -46,3 +46,7 @@ Files are unmodified except:
 9. `paginator.js`, `#display()`: a section whose iframe has gone by the time it could be shown (the book was closed) is left
    alone; `anchor()` was called without a document. Found by test/systems/stress.mjs.
    Suitable for upstreaming.
+
+10. `view.js`, `goToFraction()`: does nothing once the view is closed, as `goTo()` does. It threw when somebody tapped a
+   mark and closed the book at once. Found by test/systems/stress.mjs.
+   Suitable for upstreaming.
