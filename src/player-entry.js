@@ -8,6 +8,7 @@ import './former.js'
 import { createPlayerClass } from './jellyfin.js'
 import { showFormats } from './formats.js'
 import { openWithBooks } from './landing.js'
+import { sortByAuthor } from './authors.js'
 
 let pending = null
 function loadApi() {
@@ -42,3 +43,4 @@ XMLHttpRequest.prototype.open = function (method, url, ...rest) {
 globalThis.ReadAlongFinPlayer = async () => createPlayerClass({ loadApi })
 openWithBooks()
 if (globalThis.ReadAlongFinConfig?.formats === true) showFormats()
+if (globalThis.ReadAlongFinConfig?.byAuthor === true) sortByAuthor()

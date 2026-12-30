@@ -54,7 +54,7 @@ public partial class WebInjection(ILibraryManager library, ILogger<WebInjection>
         }
 
         // relative to /web/, so it also works behind a Jellyfin base URL; what is "@" is filled in per page load
-        var cfg = JsonSerializer.Serialize(new { bundleUrl = $"../ReadAlongFin/Client/readalongfin.js?v={BundleVersion}", server = "ReadAlongFin", audiobooks = "@", formats = "@", booksFirst = "@" }, Json);
+        var cfg = JsonSerializer.Serialize(new { bundleUrl = $"../ReadAlongFin/Client/readalongfin.js?v={BundleVersion}", server = "ReadAlongFin", audiobooks = "@", formats = "@", booksFirst = "@", byAuthor = "@" }, Json);
         return $"<script id=\"readalongfin-config\">window.ReadAlongFinConfig={cfg}</script><script id=\"{Marker}\">{stub}</script>";
     }
 
@@ -76,7 +76,7 @@ public partial class WebInjection(ILibraryManager library, ILogger<WebInjection>
         var m = HeadTag().Match(html);
         return !Enabled || !m.Success || html.Contains($"id=\"{Marker}\"", StringComparison.Ordinal)
             ? html
-            : html.Insert(m.Index + m.Length, Set(Set(Set(_head.Value, "audiobooks", Plugin.Instance!.Configuration.Audiobooks), "formats", Plugin.Instance.Configuration.Formats), "booksFirst", Plugin.Instance.Configuration.BooksFirst ? BookLibraries() : false));
+            : html.Insert(m.Index + m.Length, Set(Set(Set(Set(_head.Value, "audiobooks", Plugin.Instance!.Configuration.Audiobooks), "formats", Plugin.Instance.Configuration.Formats), "booksFirst", Plugin.Instance.Configuration.BooksFirst ? BookLibraries() : false), "byAuthor", Plugin.Instance.Configuration.ByAuthor));
     }
 
     private static string Set(string head, string name, object value) => head.Replace($"\"{name}\":\"@\"", $"\"{name}\":{JsonSerializer.Serialize(value, Json)}", StringComparison.Ordinal);

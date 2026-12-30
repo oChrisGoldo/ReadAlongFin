@@ -36,6 +36,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether a library of books opens with its covers. Jellyfin itself opens it with its folders.</summary>
     public bool BooksFirst { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether the sort menu of a library of books offers "Author": first the authors, then their books.</summary>
+    public bool ByAuthor { get; set; } = true;
+
     /// <summary>Gets or sets a value indicating whether "Title_ Subtitle [B0…]" becomes "Title: Subtitle" for audiobooks, in Jellyfin only. It changes what is in the library, so it has to be asked for.</summary>
     public bool TidyNames { get; set; }
 

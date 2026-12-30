@@ -77,6 +77,16 @@ export async function checks({ base, call, user, creds, slow, shots, headers }) 
         ['settings are kept', async () => {
             const url = '/Plugins/b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10/Configuration', c = await call('GET', url); await call('POST', url, { ...c, AudioRoots: ['/listen', '/not/there'] }); const n = await call('GET', url), s = await call('GET', '/ReadAlongFin/Setup'); await call('POST', url, c); assert(n.AudioRoots.length === 2 && s.missing.join() === '/not/there', [n, s])
         }],
+        ['by author: only the authors, then the books of one', async () => {
+            const lib = (await call('GET', `/UserViews?userId=${user}`)).Items.find(l => l.Name === 'Audiobooks') ?? (await call('GET', `/UserViews?userId=${user}`)).Items.find(l => l.Name === 'Books'), { authors } = await call('GET', `/ReadAlongFin/Libraries/${lib.Id}/Authors`); assert(authors.length > 1, authors)
+            const browser = await chromium.launch(EDGE)
+            try {
+                const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 }, ignoreHTTPSErrors: true })).newPage(), errors = [], ms = 60000 * slow
+                page.on('pageerror', e => { if (/readalongfin/i.test(e.stack ?? '')) errors.push(e.message) }); page.setDefaultTimeout(ms); await signIn(page, base, creds, ms); await page.goto(`${base}/web/#/books?topParentId=${lib.Id}&collectionType=books`); await page.locator('.graFormats').first().waitFor()
+                await page.locator('button:has([data-testid=SortByAlphaIcon]):visible').first().click(); await page.locator('#sort-popover .graSort').click(); await page.locator('.graAuthor').first().waitFor(); assert(await page.locator('.graAuthor').count() === authors.length, 'not every author'); assert(await page.locator('#booksPage .card[data-id]:visible').count() === 0, 'books are still shown')
+                await page.screenshot({ path: join(shots, 'authors.png') }); await page.locator('.graAuthor .cardScalable').first().click(); await page.locator('.graAuthors .card[data-id] .graFormats').first().waitFor(); const n = await page.locator('.graAuthors .card[data-id]').count(); assert(n === authors[0].books, [n, authors[0]]); await page.screenshot({ path: join(shots, 'author.png') }); assert(!errors.length, errors); return `${authors.length} authors`
+            } finally { await browser.close() }
+        }],
         ['in the browser: symbols, a book that speaks, an audiobook, a plain book, and the place is kept', async () => {
             const browser = await chromium.launch(EDGE)
             try {

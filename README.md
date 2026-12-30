@@ -56,6 +56,7 @@ tells you if something is missing.
 **In your library**
 - Three symbols under every cover: EPUB, audiobook, read-along. You can see at a glance what you still need.
 - One card per book instead of three.
+- Sort by author: you see only the authors, tap one, and get their books series by series. It's in the sort menu.
 - Age ratings for books. Books don't come with one, so a kid's account sees everything. Now you can set them, one at a time or a
   whole author at once.
 

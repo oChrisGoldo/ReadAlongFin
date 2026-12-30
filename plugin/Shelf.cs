@@ -26,9 +26,9 @@ public sealed record UserShelf(IReadOnlyDictionary<Guid, Guid?[]> Books, HashSet
 /// <remarks>The first time, every EPUB has to be looked into. With thousands of them on a slow disk that takes minutes, so nobody who asks for a list of books waits for it.</remarks>
 public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<Shelf> logger) : IHostedService, IDisposable
 {
-    private static readonly TimeSpan _busy = TimeSpan.FromSeconds(3); // during a scan books change all the time
+    private static readonly TimeSpan _busy = TimeSpan.FromSeconds(3); // during a scan books change all the time: then at most a tenth of it is spent here
     private static readonly TimeSpan _oldest = TimeSpan.FromMinutes(10); // what a user may see can change without a word
-    private readonly ConcurrentDictionary<Guid, (long Version, DateTime At, UserShelf Shelf)> _known = new();
+    private readonly ConcurrentDictionary<Guid, (long Version, DateTime At, TimeSpan Took, UserShelf Shelf)> _known = new();
     private readonly Dictionary<Guid, Task<UserShelf>> _coming = [];
     private readonly SemaphoreSlim _one = new(1, 1); // one at a time looks into the books: the others find it done
     private readonly CancellationTokenSource _stop = new();
@@ -117,14 +117,15 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
     private UserShelf Renew(Guid userId)
     {
         var version = Interlocked.Read(ref _version);
+        var time = Stopwatch.StartNew();
         var shelf = Build(userId);
         if (_known.Count > 200) { _known.Clear(); }
-        _known[userId] = (version, DateTime.UtcNow, shelf);
+        _known[userId] = (version, DateTime.UtcNow, time.Elapsed, shelf);
         return shelf;
     }
 
     private UserShelf? Fresh(Guid userId)
-        => _known.TryGetValue(userId, out var k) && (DateTime.UtcNow - k.At) is var age && age < _oldest && (k.Version == Interlocked.Read(ref _version) || age < _busy) ? k.Shelf : null;
+        => _known.TryGetValue(userId, out var k) && (DateTime.UtcNow - k.At) is var age && age < _oldest && (k.Version == Interlocked.Read(ref _version) || (age < _busy && age < k.Took * 10)) ? k.Shelf : null;
 
     private UserShelf Build(Guid userId)
     {

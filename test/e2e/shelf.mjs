@@ -156,7 +156,7 @@ try {
     // ---------- the pages ----------
     browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }), page = await ctx.newPage(), errors = [], asked = []
-    page.on('pageerror', e => errors.push(e.message)); page.on('request', r => { if (/ReadAlongFin\/Formats/.test(r.url())) asked.push(r.url()) })
+    page.on('pageerror', e => { if (e.message !== 'ApiClient is not available') errors.push(e.message) }); /* another plugin on this server says that when the machine is busy */ page.on('request', r => { if (/ReadAlongFin\/Formats/.test(r.url())) asked.push(r.url()) })
     const go = async (hash, sel) => { await page.goto(`${base}/web/${hash}`); if (sel) await page.waitForSelector(sel, { timeout: 30000 }) }
     await go('#/login')
     for (const end = Date.now() + 60000; await page.evaluate(() => location.hash.includes('login')).catch(() => true);) {

@@ -72,7 +72,7 @@ public partial class SeriesController(ILibraryManager libraryManager, IUserManag
     }
 
     /// <summary>What Jellyfin knows (from the EPUB, or typed in by hand) comes first, then the tags of the file.</summary>
-    private static SeriesPlace? PlaceOf(BaseItem item)
+    internal static SeriesPlace? PlaceOf(BaseItem item)
     {
         if (item is IHasSeries { SeriesName: { Length: > 0 } name })
         {
@@ -92,7 +92,7 @@ public partial class SeriesController(ILibraryManager libraryManager, IUserManag
 
     private static string EditionOf(BaseItem item) => Edition().Match(item.Name ?? string.Empty) is { Success: true } m ? Plain(m.Groups[1].Value) : string.Empty;
 
-    private static string Plain(string s)
+    internal static string Plain(string s)
     {
         var flat = new string(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).Trim().ToLowerInvariant();
         foreach (var article in new[] { "the ", "a ", "an " }) { if (flat.StartsWith(article, StringComparison.Ordinal)) { flat = flat[article.Length..]; break; } }

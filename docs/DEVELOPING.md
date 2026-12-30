@@ -122,6 +122,11 @@ after several visits to the home page, look there first. On the test server thes
 - **Which files are one book** (`plugin/Titles.cs`): by the recording that a read-along names, by the folder, by the [ASIN or ISBN]
   at the end of a folder's name, or by the title together with an author. Never by a similar title alone: a wrong match would
   hide a book. Two recordings ("Booktrack Edition") stay two books.
+- **By author** (`src/authors.js`, `plugin/Authors.cs`): "Author" is put into Jellyfin's own sort menu, below "Name". Whoever chooses
+  it gets a page of authors in place of the covers, and the books of one with a tap: each series in its order, then what stands
+  alone. Jellyfin's list stays where it is, out of sight, so any other order brings it back untouched. The server makes the lists,
+  as the user who asks: names are compared without accents, dots and spaces, "Weir, Andy" is turned around, and the series comes
+  from Jellyfin or from the tags of the recording. Tests: `test/e2e/authors.mjs`.
 - **One card for each book** (`plugin/Shelf.cs`, `OneCard`): when a library holds a book more than once, the read-along gets the card,
   then the audiobook, then the EPUB. Nothing is changed in the library: the other ids are added to `excludeItemIds` of what a
   page asks for, so pages and numbers stay right. Only for web pages (browsers, Jellyfin's Android app); other apps have no

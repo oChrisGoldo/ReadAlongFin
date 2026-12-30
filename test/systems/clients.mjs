@@ -68,6 +68,11 @@ for (const key of wanted) {
         // the library
         await page.goto(key.startsWith('tv') ? `${base}/web/#/home` : `${base}/web/#/books?topParentId=${lib.Id}&collectionType=books`); await page.locator('.graFormats').first().waitFor(); await sleep(700); await shot('1 library')
         const strips = await page.evaluate(() => [...document.querySelectorAll('.graFormats')].filter(e => { const b = e.getBoundingClientRect(), c = e.closest('.cardBox').getBoundingClientRect(); return b.width < 20 || b.right > c.right + 1 }).length); if (strips) issues.push(`library: ${strips} strips do not fit their cards`)
+        if (!key.startsWith('tv')) { // the authors, and the books of the first one
+            const press = async s => { const l = page.locator(s).first(); await l.waitFor(); options.hasTouch ? await l.tap() : await l.click() }, wide = () => page.evaluate(() => [...document.querySelectorAll('.graAuthors .card')].filter(c => c.getBoundingClientRect().right > innerWidth + 2).length)
+            await press('button:has([data-testid=SortByAlphaIcon]):visible'); await sleep(400); await press('#sort-popover .graSort'); await page.locator('.graAuthor').first().waitFor(); await sleep(700); await shot('1b authors'); if (await wide()) issues.push('authors: cards stick out')
+            await press('.graAuthor .cardScalable'); await page.locator('.graAuthors .card[data-id] .graFormats').first().waitFor(); await sleep(500); await shot('1c author'); if (await wide()) issues.push('books of an author: cards stick out'); await page.evaluate(() => localStorage.removeItem('readalongfin:by-author'))
+        }
         // a read-along: text, voice, the marked sentence, a page turned by hand, the panels
         await openBook(page, base, RABBIT.Id); await see('reader'); await shot('2 reader')
         const sound = await page.evaluate(() => document.createElement('audio').canPlayType('audio/mp4; codecs="mp4a.40.2"') || document.createElement('audio').canPlayType('audio/mpeg')); if (!sound) row.notes.push('no sound in this test browser')

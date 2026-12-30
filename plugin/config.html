@@ -43,6 +43,10 @@
           <div class="fieldDescription">Jellyfin itself opens it with the folders. They stay one tap away, and whoever chooses another first page in Jellyfin's display settings keeps that one.</div>
         </div>
         <div class="checkboxContainer checkboxContainer-withDescription">
+          <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graByAuthorOn" /><span>Sort a library of books by author</span></label>
+          <div class="fieldDescription">Adds "Author" to the sort menu above the covers. It shows only the authors; a tap on one shows their books, series by series.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
           <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graTidyNames" /><span>Tidy the names of audiobooks</span></label>
           <div class="fieldDescription">"Hell Divers II_ Ghosts [B01M0RXA2W]" becomes "Hell Divers II: Ghosts" in Jellyfin, sorted where the book would stand. Files and folders keep their names. It takes effect with the next scan of the library.</div>
         </div>
@@ -207,7 +211,7 @@
         ApiClient.getPluginConfiguration(id).then(function (c) {
           $('.graEnabled').checked = c.Enabled;
           $('.graAudiobooks').checked = c.Audiobooks !== false;
-          $('.graFormatsOn').checked = c.Formats !== false; $('.graOneCard').checked = c.OneCard !== false; $('.graTidyNames').checked = c.TidyNames === true; $('.graBooksFirst').checked = c.BooksFirst !== false;
+          $('.graFormatsOn').checked = c.Formats !== false; $('.graOneCard').checked = c.OneCard !== false; $('.graTidyNames').checked = c.TidyNames === true; $('.graBooksFirst').checked = c.BooksFirst !== false; $('.graByAuthorOn').checked = c.ByAuthor !== false;
           $('#graRoots').value = (c.AudioRoots || []).join('\n');
           $('#graStatus').value = c.WorkflowStatus || '';
           Dashboard.hideLoadingMsg();
@@ -222,7 +226,7 @@
         ApiClient.getPluginConfiguration(id).then(function (c) {
           c.Enabled = $('.graEnabled').checked;
           c.Audiobooks = $('.graAudiobooks').checked;
-          c.Formats = $('.graFormatsOn').checked; c.OneCard = $('.graOneCard').checked; c.TidyNames = $('.graTidyNames').checked; c.BooksFirst = $('.graBooksFirst').checked;
+          c.Formats = $('.graFormatsOn').checked; c.OneCard = $('.graOneCard').checked; c.TidyNames = $('.graTidyNames').checked; c.BooksFirst = $('.graBooksFirst').checked; c.ByAuthor = $('.graByAuthorOn').checked;
           c.AudioRoots = $('#graRoots').value.split('\n').map(plain).filter(Boolean);
           c.WorkflowStatus = plain($('#graStatus').value);
           $('#graRoots').value = c.AudioRoots.join('\n'); $('#graStatus').value = c.WorkflowStatus;

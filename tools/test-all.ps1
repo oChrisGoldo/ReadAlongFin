@@ -29,6 +29,7 @@ $suites = [ordered]@{
   marks       = 'node test\e2e\marks.mjs'
   plugin      = 'node test\e2e\plugin.mjs'
   shelf       = 'node test\e2e\shelf.mjs'
+  authors     = 'node test\e2e\authors.mjs'
   audiobooks  = 'node test\e2e\audiobooks.mjs'
   notes       = 'node test\e2e\notes.mjs'
   comfort     = 'node test\e2e\comfort.mjs'
