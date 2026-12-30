@@ -50,3 +50,8 @@ Files are unmodified except:
 10. `view.js`, `goToFraction()`: does nothing once the view is closed, as `goTo()` does. It threw when somebody tapped a
    mark and closed the book at once. Found by test/systems/stress.mjs.
    Suitable for upstreaming.
+
+11. `paginator.js`, `Paginator.destroy()`: works without a page. Where the connection was lost before the first one came, it
+   threw `Cannot read properties of undefined (reading 'destroy')`, and the reader could not be closed. Found by
+   test/systems/stress.mjs.
+   Suitable for upstreaming.

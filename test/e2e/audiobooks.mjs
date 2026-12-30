@@ -44,7 +44,7 @@ async function phone({ viewport = { width: 412, height: 915 }, init, mbit } = {}
     if (init) await ctx.addInitScript(init)
     await ctx.addInitScript(PEEK)
     const page = await ctx.newPage(), errors = []
-    page.on('pageerror', e => { if (/gold-?readalong/i.test(e.stack)) errors.push(e.message) }); // Jellyfin's home page and KefinTweaks throw some of their own
+    page.on('pageerror', e => { if (/readalongfin/i.test(e.stack)) errors.push(e.message) }); // Jellyfin's home page and KefinTweaks throw some of their own
     page.on('console', m => { if (/ReadAlongFin/.test(m.text()) && m.type() === 'error') errors.push(m.text()) })
     await page.goto(`${base}/web/#/login`)
     for (const end = Date.now() + 60000; !(await page.evaluate(() => !location.hash.includes('login')).catch(() => false));) {

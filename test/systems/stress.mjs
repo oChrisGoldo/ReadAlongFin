@@ -28,13 +28,13 @@ try {
 
     // -------------------------------------------------------------- somebody who presses everything
     if (want('monkey')) for (const [n, engine, device] of [['a phone', edge, { ...devices['Pixel 7'] }], ['a desk', edge, { viewport: { width: 1280, height: 820 } }], ['an iPad', null, { ...devices['iPad Pro 11'] }]].filter(d => !arg('device') || d[0].includes(arg('device')))) await test(`everything pressed at random for ${MINUTES} minutes: ${n}`, async () => {
-        const browser = engine ?? await webkit.launch(), ctx = await browser.newContext(device), page = await ctx.newPage(), errors = watch(page), told = [], r = random(SEED + n.length), pick = a => a[Math.floor(r() * a.length)], did = [], until = Date.now() + MINUTES * 60000
+        const browser = engine ?? await webkit.launch(), ctx = await browser.newContext(device), page = await ctx.newPage(), errors = watch(page), told = [], said = [], r = random(SEED + n.length), pick = a => a[Math.floor(r() * a.length)], did = [], until = Date.now() + MINUTES * 60000
         await page.addInitScript(() => { // what happened last, for when a book does not open
-            const t = window.__trace = [], put = (...a) => { t.push(`${Math.round(performance.now())} ${a.join(' ')}`); if (t.length > 14) t.shift() }, back = history.back; history.back = () => { put('back()'); back.call(history) }
-            addEventListener('popstate', e => put('popstate', e.state?.readAlongFin?.slice(0, 4) ?? '-', location.hash.slice(-6))); addEventListener('click', e => { if (e.target.closest?.('.btnPlay,.btnResume')) put('play pressed') }, true)
+            const t = window.__trace = [], put = (...a) => { t.push(`${Math.round(performance.now())} ${a.join(' ')}`); if (t.length > 14) t.shift() }, back = history.back; history.back = () => { put('back()', new Error().stack.split('\n').slice(1, 7).map(l => l.replace(/@?\(?https?:\S*/, '').trim()).join('<')); back.call(history) }
+            addEventListener('popstate', e => put('popstate', e.state?.readAlongFin?.slice(0, 4) ?? '-', location.hash.slice(-6))); addEventListener('click', e => { if (e.target.closest?.('.btnPlay,.btnResume')) put('play pressed'); if (e.composedPath()[0]?.closest?.('[data-act=close]')) put('close pressed') }, true); addEventListener('keydown', e => { if (e.key === 'Escape') put('Escape') }, true)
             let was = false; new MutationObserver(() => { const is = !!document.getElementById('readAlongFin'); if (is !== was) put(is ? 'reader comes' : 'reader goes'); was = is }).observe(document, { childList: true, subtree: true })
         })
-        page.on('console', m => { if (m.type() === 'error') told.push(m.text().slice(0, 200)) }); page.setDefaultTimeout(8000); if (!engine) running.push(browser)
+        page.on('console', m => { if (/ReadAlongFin\]/.test(m.text())) said.push(m.text().slice(15, 160)); if (m.type() === 'error') told.push(m.text().slice(0, 200)) }); page.setDefaultTimeout(8000); if (!engine) running.push(browser)
         try {
             await signIn(page, s.base, s.creds); await openBook(page, s.base, RABBIT.Id); let opened = 1, offline = 0, reloads = 0
             while (Date.now() < until) {
@@ -72,6 +72,7 @@ try {
         } catch (e) {
             await page.screenshot({ path: join(shots, `${n}.png`) }).catch(() => {})
             const where = await page.evaluate(() => ({ at: location.hash, reader: document.getElementById('readAlongFin')?.shadowRoot.querySelector('.root')?.dataset.stage ?? null, dialogs: document.querySelectorAll('.dialogContainer').length, trace: window.__trace })).catch(() => 'the page does not answer')
+            writeFileSync(join(shots, `${n}.json`), JSON.stringify({ message: e.message, did: did.slice(-60), where, said: said.slice(-40), told: told.slice(-20) }, null, 1))
             throw new Error(`${e.message.split('\n')[0]} -- after ${did.length} actions: ${did.slice(-14).join(', ')} -- ${JSON.stringify(where)} -- ${told.slice(-6).join(' | ')}`)
         } finally { await ctx.close().catch(() => {}) }
     })

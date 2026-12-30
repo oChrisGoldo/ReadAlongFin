@@ -547,6 +547,19 @@ if (synthetic) {
         })
     }
 
+    await test('[fixture] the connection goes before the first page is there: the reader can still be closed', async () => {
+        const { ctx, page } = await newPage({ user: `u-${Math.random()}` }); let gone = false
+        await page.route('**/DisplayPreferences/**', async r => { await sleep(1500); await r.continue() }); await page.route('**/Download', r => gone ? r.abort() : r.continue())
+        const done = start(page, 'readalong-fixture')
+        await page.waitForFunction(() => document.getElementById('readAlongFin')?.shadowRoot?.querySelector('.root')?.dataset.stage === 'store-load', null, { timeout: 15000 }); gone = true
+        await done
+        const shown = await page.evaluate(() => ({ open: !!document.getElementById('readAlongFin'), page: !!window.reader()?.view.renderer.getContents()[0] }))
+        await page.evaluate(() => document.getElementById('readAlongFin')?.shadowRoot.querySelector('[data-act=close]').click()); await sleep(2500)
+        const r = await outcome(page), errors = page.__logs.filter(l => /pageerror/.test(l))
+        await closeCtx(ctx)
+        assert(shown.open && !shown.page, `not the case that was meant: ${JSON.stringify(shown)}`); assert(!r.leftover && !r.history, JSON.stringify(r)); assert(!errors.length, errors.join())
+    })
+
     await test('[fixture] a slow device: the step back of the last book lands when the next one is open already, and does not close it', async () => {
         const { ctx, page } = await newPage({ user: `u-${Math.random()}` })
         await page.evaluate(() => { const back = history.back; history.back = () => setTimeout(() => back.call(history), 1300) })

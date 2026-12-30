@@ -15,7 +15,7 @@ await api('POST', `/DisplayPreferences/readalongfin-${book.Id}?userId=${me.User.
 const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] })
 const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 await ctx.addInitScript(() => { let f; Object.defineProperty(window, 'ReadAlongFinPlayer', { configurable: true, get: () => f, set(make) { f = async () => { const C = await make(); return class extends C { constructor(d) { super(d); window.__player = this } } } } }) })
-const page = await ctx.newPage(); page.on('pageerror', e => { if (/gold-?readalong/i.test(e.stack)) console.log('ERROR', e.message) })
+const page = await ctx.newPage(); page.on('pageerror', e => { if (/readalongfin/i.test(e.stack)) console.log('ERROR', e.message) })
 await page.goto(`${base}/web/#/login`)
 for (const end = Date.now() + 60000; Date.now() < end && !(await page.evaluate(() => !location.hash.includes('login')).catch(() => false));) {
     const m = page.locator('#txtManualName:visible'), b = page.locator('.btnManual:visible')

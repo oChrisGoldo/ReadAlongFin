@@ -1168,7 +1168,7 @@ export async function openReader(o) {
     // ---------- close ----------
     async function close() {
         if (state.closed) return
-        if (keeper) { beat(); keeper.flush() }
+        if (keeper) try { beat(); keeper.flush() } catch (e) { log('closing', e) }
         state.closed = true
         state.dirty = true
         // the local copy is written at once; do not keep the user waiting for a slow server
@@ -1184,22 +1184,12 @@ export async function openReader(o) {
         clearTimeout(ending)
         clearInterval(beatTimer)
         clearInterval(nightTimer)
-        skipper?.close()
-        awake?.destroy()
-        darkDevice?.removeEventListener?.('change', checkNight)
-        window.removeEventListener('resize', onResize)
-        ruler.destroy()
-        spoken.leave()
-        search.destroy()
-        notes.destroy()
-        marks.close()
-        if (state.coverUrl) URL.revokeObjectURL(state.coverUrl)
-        for (const u of fontFiles.values()) URL.revokeObjectURL(u)
-        engine?.destroy()
-        boost?.destroy({ keep: !!o.audio })
-        o.onNowPlaying?.(null)
-        view.close()
-        await o.loader.close?.()
+        // whatever goes wrong with one of them, the reader has to go
+        for (const end of [() => skipper?.close(), () => awake?.destroy(), () => darkDevice?.removeEventListener?.('change', checkNight), () => window.removeEventListener('resize', onResize),
+            () => ruler.destroy(), () => spoken.leave(), () => search.destroy(), () => notes.destroy(), () => marks.close(),
+            () => { if (state.coverUrl) URL.revokeObjectURL(state.coverUrl) }, () => { for (const u of fontFiles.values()) URL.revokeObjectURL(u) },
+            () => engine?.destroy(), () => boost?.destroy({ keep: !!o.audio }), () => o.onNowPlaying?.(null), () => view.close()]) try { end() } catch (e) { log('closing', e) }
+        await Promise.resolve(o.loader.close?.()).catch(e => log('closing', e))
         shadow.replaceChildren()
         o.onClose?.(state.fraction)
     }
