@@ -42,7 +42,7 @@ public sealed partial class Ratings(Shelf shelf, ILibraryManager library, ILocal
     {
         var all = string.Join(" | ", genres);
         var us = ReferenceEquals(Choices, _american);
-        return ForAdults().IsMatch(all) ? (us ? "NC-17" : "18+") : ForTeens().IsMatch(all) ? (us ? "PG-13" : "13+") : ForChildren().IsMatch(all) ? (us ? "G" : "6+") : null;
+        return ForAdults().IsMatch(all) ? (us ? "NC-17" : "18+") : ForTeens().IsMatch(all) ? (us ? "PG-13" : "13+") : ForChildren().IsMatch(all) ? (us ? "PG" : "10+") : null; // shops put Harry Potter and Percy Jackson there
     }
 
     /// <summary>Empty takes the rating away. Unknown ones are refused: Jellyfin would treat them like none.</summary>
