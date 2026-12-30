@@ -261,6 +261,7 @@ export function createPlayerClass({ loadApi }) {
 
         _onPop(e) {
             if (e.state?.readAlongFin === this.item?.Id) return
+            if (e === this._late) return history.pushState({ ...(history.state ?? {}), readAlongFin: this.item?.Id }, '') // nobody pressed Back: see _stepBack
             if (this._reader) this._reader.close()
             else this._leave?.('closed')
         }
@@ -279,7 +280,13 @@ export function createPlayerClass({ loadApi }) {
         /** Take back the history entry that Back would have used. It lands later, and must not close what is opened then. */
         _stepBack() {
             if (history.state?.readAlongFin !== this.item?.Id) return
-            this._landed = new Promise(r => { window.addEventListener('popstate', r, { once: true }); setTimeout(r, 500) })
+            this._landed = new Promise(r => {
+                // on a slow device it lands when another book is open already: then it is not for that one
+                const landed = e => { this._late = e; r() }
+                window.addEventListener('popstate', landed, { once: true })
+                setTimeout(r, 500)
+                setTimeout(() => window.removeEventListener('popstate', landed), 5000) // it does not land at all when somebody goes elsewhere meanwhile
+            })
             history.back()
         }
 

@@ -547,6 +547,21 @@ if (synthetic) {
         })
     }
 
+    await test('[fixture] a slow device: the step back of the last book lands when the next one is open already, and does not close it', async () => {
+        const { ctx, page } = await newPage({ user: `u-${Math.random()}` })
+        await page.evaluate(() => { const back = history.back; history.back = () => setTimeout(() => back.call(history), 1300) })
+        await open(page, 'readalong-fixture')
+        await page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=close]').click())
+        await page.waitForFunction(() => !document.getElementById('readAlongFin'))
+        await open(page, 'plain-fixture')
+        await sleep(2500)
+        const still = await page.evaluate(() => ({ open: !!document.getElementById('readAlongFin'), state: !!history.state?.readAlongFin }))
+        await page.evaluate(() => { delete history.back }); await page.goBack(); await sleep(800) // and a real Back closes it
+        const after = await page.evaluate(() => ({ open: !!document.getElementById('readAlongFin'), here: /harness/.test(location.href) }))
+        await closeCtx(ctx)
+        assert(still.open && still.state, `it was closed: ${JSON.stringify(still)}`); assert(!after.open && after.here, JSON.stringify(after))
+    })
+
     await test('[fixture] a finger on the first and on the last page while the screen is being turned: no empty page, no error', async () => {
         const { ctx, page } = await newPage({ user: `u-${Math.random()}` })
         await open(page, 'plain-fixture')
