@@ -1,0 +1,26 @@
+{
+  "name": "readalongfin",
+  "version": "0.10.0",
+  "description": "Read-along books in Jellyfin: EPUB 3 Media Overlays with every word marked as it is spoken",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/unit/*.test.mjs",
+    "test:e2e": "node test/e2e/run.mjs",
+    "dev": "node dev/server.mjs"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "2.28.2"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.12",
+    "esbuild": "0.28.2",
+    "linkedom": "0.18.15",
+    "playwright-core": "1.66.1",
+    "webcomponents.js": "0.7.24",
+    "wndb-with-exceptions": "3.0.2",
+    "wordnet-db": "3.1.14"
+  }
+}

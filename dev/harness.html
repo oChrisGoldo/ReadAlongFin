@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gold TV Read-Along — dev harness</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #101210; color: #f5f3ec; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px; }
+  h1 { color: #dab765; font-weight: 600; }
+  li { margin: 8px 0; } button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #dab765; background: #1a201b; color: inherit; cursor: pointer; }
+  small { color: #a9a594; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gold TV Read-Along — dev harness</h1>
+  <p><small>Stands in for Jellyfin Web: the reader is started through the same media-player plugin class
+  jellyfin-web loads, with a mock ApiClient that talks to the dev server's Jellyfin-compatible endpoints.</small></p>
+  <ol id="books"></ol>
+</main>
+<script>
+// ?polyfill=1 loads the same Custom Elements v0 polyfill Jellyfin Web 12.4 ships
+// (webcomponents.js 0.7.24), which replaces document.createElement.
+if (new URLSearchParams(location.search).get('polyfill')) document.write('<script src="/node_modules/webcomponents.js/webcomponents-lite.min.js"><\/script>')
+</script>
+<script src="/dist/gold-readalong.js"></script>
+<script>
+// --- mock of the jellyfin-apiclient surface the plugin uses ---
+const params = new URLSearchParams(location.search)
+if (params.get('server')) window.GoldReadAlongConfig = { server: 'GoldReadAlong' }
+const userId = params.get('user') ?? 'user-a'
+const base = params.get('norange') ? `${location.origin}/NoRange` : location.origin
+const apiClient = {
+    serverId: () => 'dev',
+    accessToken: () => params.get('token') ?? 'dev-token',
+    getCurrentUserId: () => userId,
+    getItem: async (user, id) => window.__books.find(b => b.Id === id),
+    getUrl: (path, q) => `${base}/${path}${q ? '?' + new URLSearchParams(q) : ''}`,
+    async getDisplayPreferences(id, uid, client) {
+        const r = await fetch(`/DisplayPreferences/${encodeURIComponent(id)}?userId=${uid}&client=${client}`, { headers: { Authorization: 'MediaBrowser Token="dev-token"' } })
+        if (!r.ok) throw new Error(r.status)
+        return r.json()
+    },
+    async updateDisplayPreferences(id, dto, uid, client) {
+        const r = await fetch(`/DisplayPreferences/${encodeURIComponent(id)}?userId=${uid}&client=${client}`, {
+            method: 'POST', body: JSON.stringify(dto), headers: { 'Content-Type': 'application/json', Authorization: 'MediaBrowser Token="dev-token"' } })
+        if (!r.ok) throw new Error(r.status)
+    },
+}
+// minimal Events implementation compatible with jellyfin-web utils/events
+const Events = {
+    trigger(obj, name, args = []) { (window.__events ??= []).push({ name, args: args.map(a => a?.src?.Id ?? a) }) },
+}
+window.__toasts = []
+async function start() {
+    const Player = await window.GoldReadAlongPlayer()
+    window.player = new Player({ events: Events, loading: { show() {}, hide() {} }, ServerConnections: { getApiClient: () => apiClient }, toast: m => window.__toasts.push(m),
+        // stands in for Jellyfin choosing the next player that accepts the item
+        playbackManager: { play: async o => { if (window.player.canPlayItem(o.items[0])) return window.player.play(o); window.__stock = { id: o.items[0].Id, ours: window.player.canPlayItem(o.items[0]), start: o.startPositionTicks } } } })
+    const books = await (await fetch('/dev-api/books')).json()
+    window.__books = books
+    const ol = document.getElementById('books')
+    for (const b of books) {
+        const li = document.createElement('li')
+        const btn = document.createElement('button')
+        btn.textContent = `Read “${b.Name}”`
+        btn.dataset.id = b.Id
+        btn.onclick = () => openBook(b.Id)
+        li.append(btn, ' ', Object.assign(document.createElement('small'), { textContent: `canPlayItem=${window.player.canPlayItem(b)}` }))
+        ol.append(li)
+    }
+    window.__ready = true
+    if (params.get('open')) openBook(books.find(b => b.Name === params.get('open'))?.Id ?? params.get('open'))
+}
+window.openBook = async (id, startPositionTicks = 0) => {
+    const item = window.__books.find(b => b.Id === id) ?? { Id: id, Name: id, Path: `${id}.epub`, MediaType: 'Book', ServerId: 'dev' }
+    try { await window.player.play({ items: [item], startPositionTicks }) ; return true }
+    catch (e) { window.__lastError = String(e?.message ?? e); return false }
+}
+window.reader = () => window.player?._reader
+start()
+</script>
+</body>
+</html>

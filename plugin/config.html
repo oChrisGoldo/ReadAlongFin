@@ -1,0 +1,197 @@
+<div id="goldReadAlongConfig" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-textarea">
+  <div data-role="content">
+    <div class="content-primary">
+      <h1>ReadAlongFin</h1>
+      <div class="graBooks" hidden>
+        <p class="graNow" style="font-size:1.1em"></p>
+        <div class="graGroups"></div>
+        <p class="graWhen fieldDescription"></p>
+      </div>
+      <div class="graRates" hidden>
+        <h2 style="margin-top:2em">Age ratings</h2>
+        <p class="graRateSum"></p>
+        <div class="graAccounts"></div>
+        <div class="graHints" style="margin:1em 0"></div>
+        <div style="display:flex;gap:.6em;flex-wrap:wrap;margin:1em 0 .5em">
+          <input type="search" class="graRateFind" placeholder="Find a title, a series or an author" aria-label="Find a book" style="flex:1 1 16em;padding:.6em;background:transparent;color:inherit;border:1px solid currentColor;border-radius:.3em;font:inherit" />
+          <select class="graRateShow" aria-label="Which books"></select>
+        </div>
+        <div class="graRateList" style="max-height:32em;overflow:auto;border:1px solid rgba(128,128,128,.35);border-radius:.3em;padding:0 .8em"></div>
+        <p class="fieldDescription">A rating belongs to the book: its EPUB, its audiobook and its read-along get the same one. Jellyfin keeps it, so the limits of an account and the filters of a library use it. It can also be set on the page of a book.</p>
+      </div>
+      <h2 style="margin-top:2em">Settings</h2>
+      <form class="graForm">
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graEnabled" /><span>Open EPUBs in the read-along reader</span></label>
+          <div class="fieldDescription">Turn off to go back to Jellyfin's standard reader. It applies as soon as the page is reloaded; no restart is needed.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graAudiobooks" /><span>Play audiobooks in the listening screen</span></label>
+          <div class="fieldDescription">For audiobooks in a Jellyfin library of the type Books. Turn off to use Jellyfin's own audio player. Places are kept by Jellyfin either way.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graFormatsOn" /><span>Show below every cover what a book exists as</span></label>
+          <div class="fieldDescription">Three symbols: EPUB, audiobook, read-along. A faint one is still missing. On the page of a book they lead from one to the other.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graOneCard" /><span>One card for each book</span></label>
+          <div class="fieldDescription">When a library holds the EPUB, the audiobook and the read-along of a book, only the best of them gets a card. The others are found through the symbols. In web browsers and Jellyfin's Android app; other apps show all of them.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graBooksFirst" /><span>Open a library of books with its covers</span></label>
+          <div class="fieldDescription">Jellyfin itself opens it with the folders. They stay one tap away, and whoever chooses another first page in Jellyfin's display settings keeps that one.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label class="emby-checkbox-label"><input type="checkbox" is="emby-checkbox" class="graTidyNames" /><span>Tidy the names of audiobooks</span></label>
+          <div class="fieldDescription">"Hell Divers II_ Ghosts [B01M0RXA2W]" becomes "Hell Divers II: Ghosts" in Jellyfin, sorted where the book would stand. Files and folders keep their names. It takes effect with the next scan of the library.</div>
+        </div>
+        <div class="inputContainer">
+          <label class="textareaLabel" for="graRoots">Audiobook folders (one per line)</label>
+          <textarea is="emby-textarea" id="graRoots" class="emby-textarea" rows="3" style="width:100%"></textarea>
+          <div class="fieldDescription">Read-along books stream their narration from the original files in these folders. Nothing outside them is ever served.</div>
+        </div>
+        <div class="inputContainer">
+          <label class="inputLabel" for="graStatus">Workflow status file</label>
+          <input is="emby-input" type="text" id="graStatus" />
+          <div class="fieldDescription">The status.json that the read-along workflow writes. It fills the list above.</div>
+        </div>
+        <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+      </form>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var id = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10', page = document.querySelector('#goldReadAlongConfig');
+      var $ = function (s) { return page.querySelector(s); };
+      // every book title goes in as text, never as markup
+      function el(tag, text, css) { var e = document.createElement(tag); if (text) e.textContent = text; if (css) e.style.cssText = css; return e; }
+      function name(b) { return b.title + (b.series && b.series !== b.title ? ' (' + b.series + (b.part ? ' ' + b.part : '') + ')' : b.part ? ' (book ' + b.part + ')' : ''); }
+      function group(title, books, line, open) {
+        if (!books.length) return;
+        var d = el('details', '', 'margin:.8em 0'); d.open = open && books.length <= 40;
+        d.appendChild(el('summary', title + ': ' + books.length, 'cursor:pointer;padding:.4em 0;font-weight:600'));
+        if (books.length > 15) {
+          var find = el('input', '', 'width:100%;padding:.6em;margin:.3em 0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid currentColor;border-radius:.3em');
+          find.type = 'search'; find.placeholder = 'Find a title or an author'; find.setAttribute('aria-label', 'Find in ' + title);
+          find.addEventListener('input', function () { var q = find.value.toLowerCase(); Array.prototype.forEach.call(list.children, function (li) { li.hidden = li.textContent.toLowerCase().indexOf(q) < 0; }); });
+          d.appendChild(find);
+        }
+        var list = el('ul', '', 'margin:.3em 0;padding-left:1.3em');
+        books.forEach(function (b) { var li = el('li', '', 'margin:.45em 0'); li.appendChild(el('span', name(b))); li.appendChild(el('div', line(b), 'opacity:.75;font-size:.9em')); list.appendChild(li); });
+        d.appendChild(list); $('.graGroups').appendChild(d);
+      }
+      function show(s) {
+        var by = function (test) { return s.books.filter(function (b) { return test(b.state); }).sort(function (a, b) { return (a.author + (a.series || '')).localeCompare(b.author + (b.series || '')) || (parseFloat(a.part) || 0) - (parseFloat(b.part) || 0) || a.title.localeCompare(b.title); }); };
+        var is = function (word) { return function (state) { return state.indexOf(word) === 0; }; };
+        $('.graGroups').textContent = '';
+        var ready = by(is('ready')).filter(function (b) { return !s.making || b.title !== s.making.title; });
+        $('.graNow').textContent = s.making ? 'Making ' + s.making.title + ' now (' + s.making.hours + ' hours of audio, started ' + new Date(s.making.since).toLocaleTimeString() + ').'
+          : s.waiting ? 'Waiting: ' + s.waiting + '.' : ready.length ? 'New books are next in line.' : 'Nothing to make right now.';
+        group('Needs your attention', by(function (x) { return is('held')(x) || is('check')(x) || is('ebook')(x); }), function (b) { return b.author + ' · ' + b.state; }, true);
+        group('In line', ready, function (b) { return b.author + ' · ' + b.hours + ' hours'; }, true);
+        group('Ready to read', by(is('done')), function (b) { return b.author + (b.matched ? ' · ' + Math.round(b.matched * 100) + '% of sentences matched' : ''); }, true);
+        group('Needs an EPUB', by(is('needs')), function (b) { return b.author + ' · ' + b.hours + ' hours'; }, false);
+        $('.graWhen').textContent = 'Last looked for new books: ' + new Date(s.at).toLocaleString();
+        $('.graBooks').hidden = false;
+      }
+      // ---------- age ratings ----------
+      var rates = null, FIELD = 'font:inherit;padding:.4em .5em;max-width:13em;background:rgba(128,128,128,.17);color:inherit;border:1px solid rgba(128,128,128,.45);border-radius:.3em';
+      function option(text, value) { var o = el('option', text, 'background:Canvas;color:CanvasText'); o.value = value; return o; } // readable in every theme
+      function choice(now, first) {
+        var s = el('select', '', FIELD), known = !now;
+        [['', first || 'Not rated']].concat(rates.choices.map(function (c) { return [c.value, c.value + (c.means ? ' (' + c.means + ')' : '')]; })).forEach(function (c) { var o = option(c[1], c[0]); if (c[0] === now) known = true; s.appendChild(o); });
+        if (!known) s.appendChild(option(now, now));
+        s.value = now || ''; return s;
+      }
+      function send(changes) { // [[books, rating], ...], one after the other
+        Dashboard.showLoadingMsg();
+        return changes.reduce(function (before, c) {
+          return before.then(function () { return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('GoldReadAlong/Ratings'), contentType: 'application/json', data: JSON.stringify({ ids: c[0].map(function (b) { return b.id; }), rating: c[1] }) }); });
+        }, Promise.resolve()).then(null, function () { Dashboard.alert('Jellyfin did not accept this rating.'); }).then(loadRates).then(function () { Dashboard.hideLoadingMsg(); });
+      }
+      function drawRates() {
+        var list = $('.graRateList'), q = $('.graRateFind').value.toLowerCase(), which = $('.graRateShow').value, writers = {}, at = list.scrollTop;
+        rates.books.forEach(function (b) {
+          if (which === 'none' ? b.rating : which && b.rating !== which) return;
+          if (q && (b.title + ' ' + b.series + ' ' + b.author + ' ' + b.genres.join(' ')).toLowerCase().indexOf(q) < 0) return;
+          (writers[b.author || 'Unknown author'] = writers[b.author || 'Unknown author'] || []).push(b);
+        });
+        list.textContent = '';
+        var names = Object.keys(writers).sort(function (a, b) { return a.localeCompare(b); });
+        if (!names.length) list.appendChild(el('p', 'No books here.'));
+        names.forEach(function (n) {
+          var books = writers[n].sort(function (a, b) { return a.series.localeCompare(b.series) || a.title.localeCompare(b.title, undefined, { numeric: true }); });
+          var head = el('div', '', 'display:flex;gap:.8em;align-items:center;justify-content:space-between;padding:.9em 0 .3em;position:sticky;top:0;background:inherit');
+          head.appendChild(el('strong', n));
+          if (books.length > 1) { var all = choice('', 'Rate all ' + books.length + '…'); all.setAttribute('aria-label', 'Rate all books of ' + n); all.addEventListener('change', function () { if (all.value) send([[books, all.value]]); }); head.appendChild(all); }
+          list.appendChild(head);
+          books.forEach(function (b) {
+            var row = el('div', '', 'display:flex;gap:.8em;align-items:center;justify-content:space-between;padding:.35em 0;border-top:1px solid rgba(128,128,128,.2)'), what = el('div', '', 'min-width:0');
+            what.appendChild(el('div', b.title)); what.appendChild(el('div', [b.series, b.genres.join(', ')].filter(Boolean).join(' · '), 'opacity:.7;font-size:.88em'));
+            var s = choice(b.rating); s.setAttribute('aria-label', 'Age rating of ' + b.title); s.addEventListener('change', function () { send([[[b], s.value]]); });
+            row.appendChild(what); row.appendChild(s); list.appendChild(row);
+          });
+        });
+        list.scrollTop = at;
+      }
+      function loadRates() {
+        return ApiClient.getJSON(ApiClient.getUrl('GoldReadAlong/Ratings')).then(function (r) {
+          rates = r;
+          var without = r.books.filter(function (b) { return !b.rating; }).length, used = {}, show = $('.graRateShow'), was = show.value;
+          $('.graRateSum').textContent = without ? without + ' of ' + r.books.length + ' books have no age rating.' : 'All ' + r.books.length + ' books have an age rating.';
+          r.books.forEach(function (b) { if (b.rating) used[b.rating] = (used[b.rating] || 0) + 1; });
+          show.textContent = '';
+          [['', 'All books'], ['none', 'Not rated (' + without + ')']].concat(Object.keys(used).map(function (k) { return [k, k + ' (' + used[k] + ')']; })).forEach(function (c) { show.appendChild(option(c[1], c[0])); });
+          show.style.cssText = FIELD + ';padding:.6em';
+          show.value = was; if (show.selectedIndex < 0) show.value = '';
+          // who is held back by a rating, and by none
+          var acc = $('.graAccounts'); acc.textContent = '';
+          r.accounts.filter(function (a) { return a.limit !== null && a.limit !== undefined; }).forEach(function (a) {
+            var p = el('p', '', 'margin:.4em 0'), link = el('a', 'Change'); link.href = '#/dashboard/users/' + a.id + '/parentalcontrol'; link.className = 'button-link emby-button';
+            p.appendChild(el('span', a.name + ' sees ' + a.sees + ' of ' + r.books.length + ' books: those up to age ' + a.limit + (a.withoutRating ? ', and every book without a rating. ' : '. Books without a rating are hidden. '))); p.appendChild(link); acc.appendChild(p);
+          });
+          // what the shop's shelf says, all at once
+          var hints = {}, box = $('.graHints'), n = 0; box.textContent = '';
+          r.books.forEach(function (b) { if (b.hint) { (hints[b.hint] = hints[b.hint] || []).push(b); n++; } });
+          if (n) {
+            box.appendChild(el('div', 'Suggested by the genre in the files: ' + r.choices.filter(function (c) { return hints[c.value]; }).map(function (c) { return hints[c.value].length + ' × ' + c.value; }).join(', ') + '.'));
+            var go = el('button', 'Use these ' + n + ' suggestions', 'margin:.6em 0;padding:.6em 1.2em;font:inherit;cursor:pointer'); go.type = 'button'; go.className = 'raised emby-button graUseHints';
+            go.addEventListener('click', function () { send(Object.keys(hints).map(function (k) { return [hints[k], k]; })); }); box.appendChild(go);
+          }
+          $('.graRates').hidden = !r.books.length;
+          drawRates();
+        }, function () { $('.graRates').hidden = true; });
+      }
+      $('.graRateFind').addEventListener('input', drawRates);
+      $('.graRateShow').addEventListener('change', drawRates);
+
+      page.addEventListener('pageshow', function () {
+        Dashboard.showLoadingMsg();
+        $('.graBooks').hidden = true;
+        loadRates();
+        ApiClient.getPluginConfiguration(id).then(function (c) {
+          $('.graEnabled').checked = c.Enabled;
+          $('.graAudiobooks').checked = c.Audiobooks !== false;
+          $('.graFormatsOn').checked = c.Formats !== false; $('.graOneCard').checked = c.OneCard !== false; $('.graTidyNames').checked = c.TidyNames !== false; $('.graBooksFirst').checked = c.BooksFirst !== false;
+          $('#graRoots').value = (c.AudioRoots || []).join('\n');
+          $('#graStatus').value = c.WorkflowStatus || '';
+          Dashboard.hideLoadingMsg();
+          if (c.WorkflowStatus) ApiClient.getJSON(ApiClient.getUrl('GoldReadAlong/Status')).then(show, function () { /* not written yet: only the settings are shown */ });
+        });
+      });
+      $('.graForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        Dashboard.showLoadingMsg();
+        ApiClient.getPluginConfiguration(id).then(function (c) {
+          c.Enabled = $('.graEnabled').checked;
+          c.Audiobooks = $('.graAudiobooks').checked;
+          c.Formats = $('.graFormatsOn').checked; c.OneCard = $('.graOneCard').checked; c.TidyNames = $('.graTidyNames').checked; c.BooksFirst = $('.graBooksFirst').checked;
+          c.AudioRoots = $('#graRoots').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+          c.WorkflowStatus = $('#graStatus').value.trim();
+          return ApiClient.updatePluginConfiguration(id, c);
+        }).then(Dashboard.processPluginConfigurationUpdateResult);
+        return false;
+      });
+    })();
+  </script>
+</div>

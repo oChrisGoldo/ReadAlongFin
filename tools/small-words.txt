@@ -1,0 +1,298 @@
+# The small words that hold a sentence together. WordNet leaves them out on purpose: it only knows nouns, verbs, adjectives
+# and adverbs, so "of" was not there at all and "it" was "information technology". These descriptions were written for this
+# project and may be used under its license.
+#
+# word, word | kind | meaning (“example”) | meaning ...        one line for each kind; the first line of a word comes first
+a, an | article | one, but not any particular one (“she bought a lamp”) | each; every (“twice a day”) | a person or thing called … (“a Mr. Hill is waiting”)
+the | article | the one that is already known or meant (“close the door”) | the only one of its kind (“the sun”) | all of a group (“the brave”) | the more … the more: as one thing grows, so does the other
+of | preposition | belonging to or being part of something (“the roof of the house”) | containing (“a cup of tea”) | made from (“a ring of gold”) | about (“stories of the sea”) | from among (“two of them stayed”) | from a cause (“he died of cold”) | shows an amount, an age or a date (“a boy of nine”)
+to | preposition | in the direction of; as far as (“he walked to the gate”) | until (“from nine to five”) | received by (“give it to me”) | compared with (“they won three to one”) | touching or fixed on (“tied to a post”)
+to | particle | stands before a verb (“I want to sleep”) | in order to (“she stopped to listen”)
+in | preposition | inside; surrounded by (“keys in a drawer”) | during; before the end of (“in May”, “back in an hour”) | wearing (“a man in black”) | shows a state or manner (“in danger”, “in a whisper”) | taking part in (“in a play”)
+in | adverb | into a place, or at home (“come in”)
+on | preposition | touching the surface of; supported by (“a cup on the table”) | on a day (“on Friday”) | about (“a book on birds”) | by means of (“on the phone”) | working at or taking (“on duty”, “on pills”) | next to (“a house on the river”)
+on | adverb | further; without stopping (“they walked on”) | working, not switched off (“the light is on”) | covering the body (“put your coat on”)
+at | preposition | shows a place or point (“at the door”) | shows a time (“at noon”) | towards (“he stared at her”) | shows a rate, price or speed (“at full speed”) | busy with (“at work”) | because of (“she laughed at the joke”)
+by | preposition | beside; near (“a chair by the fire”) | done or made by (“a play by Shakespeare”) | using (“by train”) | not later than (“be home by ten”) | past (“he walked by me”) | shows a difference or a measure (“taller by an inch”)
+by | adverb | past (“years went by”)
+for | preposition | meant to be given to or used by (“a letter for you”) | in order to have or do (“waiting for a bus”) | shows a length of time or distance (“for two hours”) | instead of; on behalf of (“speak for him”) | in exchange (“five for a dollar”) | in favor of (“are you for or against?”) | because of (“famous for its cheese”) | considering what is usual (“tall for his age”)
+for | conjunction | because (an older or more formal use) (“he hurried, for it was late”)
+from | preposition | shows where something begins (“from here to the wall”) | shows who sent or gave it (“a letter from home”) | shows what it is made of (“made from oats”) | shows a cause (“shaking from fear”) | shows a difference or a separation (“far from here”, “tell one from the other”)
+with | preposition | together; in the company of (“come with me”) | having (“a man with a beard”) | using (“cut it with a knife”) | against (“fight with a bear”) | because of (“red with anger”) | shows how (“with care”)
+without | preposition | not having; not using (“tea without milk”) | not doing (“he left without speaking”)
+within | preposition | inside; not going beyond (“within the walls”) | before the end of (“within an hour”)
+into | preposition | to the inside of (“she ran into the house”) | shows a change (“it turned into a frog”) | against (“he walked into a wall”) | very interested in (informal) (“she is into chess”)
+onto | preposition | to a place on the surface of (“the cat jumped onto the bed”)
+upon | preposition | on (more formal) (“a castle upon a hill”) | immediately after (“upon his arrival”) | once upon a time: long ago, at the beginning of a story
+unto | preposition | to (an old word) (“do unto others …”) | until (an old word)
+about | preposition | on the subject of (“a film about bees”) | here and there in; around (“toys lay about the room”)
+about | adverb | nearly; more or less (“about ten miles”) | here and there (“wander about”) | about to: just going to (“about to leave”)
+above | preposition | higher than (“above the clouds”) | more than (“above average”)
+across | preposition | from one side to the other of (“across the street”) | on the other side of
+after | preposition | later than (“after dinner”) | behind; following (“he ran after the dog”) | because of (“after what you said”)
+after | conjunction | later than the time when (“after he left”)
+against | preposition | opposed to (“against the law”) | touching for support (“leaning against a tree”) | as a protection from (“against the cold”) | with the opposite movement (“against the wind”)
+along | preposition | from one part of a line to another (“along the river”)
+along | adverb | forward (“move along”) | together with others (“come along”)
+amid, amidst | preposition | in the middle of; surrounded by (“amid the noise”)
+among, amongst | preposition | in the middle of; surrounded by (“a house among the trees”) | one of a group (“among the best”) | between the members of a group (“share it among you”)
+around | preposition | on every side of (“around the table”) | in a circle about (“they danced around the fire”) | in many parts of (“around the world”) | near a time or amount
+round | preposition | around (“round the corner”)
+aboard | preposition | on or onto a ship, train or aircraft
+astride | preposition | with one leg on each side of (“astride a horse”)
+atop | preposition | on the top of
+before | preposition | earlier than (“before noon”) | in front of (“he knelt before the king”) | rather than
+before | conjunction | earlier than the time when (“think before you speak”)
+behind | preposition | at the back of (“behind the door”) | later or slower than (“behind schedule”) | responsible for (“who is behind this?”)
+below | preposition | lower than (“below the surface”) | less than (“below zero”)
+beneath | preposition | under; lower than (“beneath the floor”) | not worthy of (“beneath his dignity”)
+beside | preposition | next to (“sit beside me”) | beside oneself: unable to control a strong feeling
+besides | preposition | in addition to; apart from (“who else besides you?”)
+besides | adverb | also; what is more (“it is late; besides, I am tired”)
+between | preposition | in the space or time that separates two things (“between the two hills”) | shared by (“between you and me”) | shows a choice or a difference (“choose between them”)
+betwixt | preposition | between (an old word)
+beyond | preposition | on the far side of (“beyond the river”) | later or more than (“beyond midnight”) | too much for (“beyond repair”)
+but | conjunction | shows a contrast (“small but strong”) | except (“nothing but trouble”) | without it also being so (“it never rains but it pours”)
+but | adverb | only (more formal) (“he is but a child”)
+concerning, regarding | preposition | about; on the subject of
+despite | preposition | without being stopped by (“despite the rain”)
+down | preposition | to or at a lower place on (“down the hill”) | along (“down the road”)
+during | preposition | all through (“during the summer”) | at some point in (“he woke during the night”)
+except, save | preposition | not including (“everyone except Tom”)
+inside | preposition | in or into the inner part of (“inside the box”)
+outside | preposition | not in, but near (“outside the house”) | beyond the limits of
+like | preposition | similar to (“she swims like a fish”) | such as | typical of (“that is just like him”)
+like | conjunction | as if; in the same way as (informal)
+near | preposition | not far from (“near the door”)
+off | preposition | away from; no longer on (“he fell off the horse”) | not far from (“off the main road”)
+off | adverb | away (“they ran off”) | not working, switched off (“turn it off”) | no longer on the body (“take it off”) | cancelled
+opposite | preposition | facing; across from (“the shop opposite the bank”)
+out | adverb | away from the inside (“get out”) | not at home | no longer burning or shining (“the fire went out”) | for everyone to know (“the secret is out”)
+over | preposition | above; higher than (“a lamp over the table”) | across (“he jumped over the fence”) | covering (“a cloth over the table”) | more than (“over a hundred”) | during (“over the winter”) | about (“they fought over money”)
+over | adverb | finished (“the war is over”) | downwards from standing (“he fell over”) | again (“do it over”) | across (“come over here”)
+past | preposition | further than; beyond (“past the church”) | later than (“ten past six”)
+per | preposition | for each (“sixty miles per hour”)
+plus | preposition | added to (“two plus two”) | and also
+minus | preposition | with this taken away (“nine minus four”) | without (informal)
+since | preposition | from that time until now (“since Monday”)
+since | conjunction | from the time when (“since I met you”) | because; as (“since you ask”)
+than | conjunction | shows what something is compared with (“older than me”) | rather than: instead of
+through | preposition | from one side or end to the other (“through the forest”) | from the beginning to the end of (“through the night”) | by means of; because of (“through hard work”)
+through | adverb | from one side to the other (“let me through”) | finished (“are you through?”)
+throughout | preposition | in every part of (“throughout the house”) | from the beginning to the end of
+till, until | preposition | up to a time (“until tomorrow”)
+till, until | conjunction | up to the time when (“wait until I call”)
+toward, towards | preposition | in the direction of (“towards the light”) | not long before (“towards evening”) | in relation to (“kind towards animals”) | as a help to pay for
+under | preposition | below; lower than (“under the bed”) | less than (“under ten”) | ruled or led by (“under the old king”) | in the state of (“under attack”)
+underneath | preposition | under; covered by
+unlike | preposition | different from | not typical of
+up | preposition | to or at a higher place on (“up the stairs”) | along (“up the road”)
+up | adverb | to a higher place, level or amount (“stand up”) | out of bed | completely (“eat it up”) | to where somebody is (“he came up to me”) | finished (“time is up”)
+versus | preposition | against (“man versus machine”)
+via | preposition | by way of (“to Rome via Paris”) | by means of
+and | conjunction | also; added to (“salt and pepper”) | then (“he sat down and wept”) | shows a result (“one more step and I shoot”) | shows that something goes on or grows (“louder and louder”)
+or | conjunction | shows a choice (“tea or coffee”) | if not; otherwise (“run, or you will be late”) | in other words
+nor | conjunction | and also not (“neither rich nor poor”)
+so | adverb | to such a degree (“so tired that he slept standing”) | very (“I am so sorry”) | in this way (“hold it so”) | also (“so do I”) | that this is the case (“I think so”)
+so | conjunction | for this reason (“it was dark, so we left”) | in order that
+yet | adverb | up to now (“not yet”) | still; at some time to come (“we may win yet”) | even (“yet another one”)
+yet | conjunction | but; in spite of that (“strange, yet true”)
+if | conjunction | on condition that; in case (“if it rains, we stay”) | whether (“ask if he is in”) | although (“a good, if short, book”) | as if: in the way it would be when … (“as if he had seen a ghost”)
+unless | conjunction | if … not; except when (“unless you hurry, we will miss it”)
+although, though | conjunction | in spite of the fact that (“although it was late”) | but
+though | adverb | however (“it was fun, though”)
+tho | conjunction | though (informal spelling)
+because | conjunction | for the reason that (“he ran because he was late”)
+as | conjunction | while; at the time when (“as she spoke, he slept”) | in the way that (“do as I say”) | because (“as it was late, we left”) | though (“tired as he was”)
+as | preposition | in the role or form of (“he works as a cook”)
+as | adverb | to the same degree (“as white as snow”)
+while, whilst | conjunction | during the time that (“while you were out”) | although; but on the other hand
+whereas | conjunction | but on the other hand; compared with the fact that
+whether | conjunction | if one thing or the other is so (“I wonder whether he knows”)
+lest | conjunction | so that something does not happen; for fear that (“he hid lest they should see him”)
+once | conjunction | as soon as (“once you see it, you will know”)
+once | adverb | one time only | at some time in the past (“once a rich man”) | at once: immediately
+either | conjunction | begins a choice between two things (“either go or stay”)
+either | determiner | one or the other of two (“take either road”) | each of two (“on either side”)
+either | adverb | also, in a sentence that says no (“I don't know either”)
+neither | determiner | not one and not the other (“neither answer is right”)
+neither | conjunction | begins a pair that are both not so (“neither here nor there”) | also not (“neither do I”)
+both | determiner | the two together (“both hands”)
+both | conjunction | both … and: not only one but also the other
+i | pronoun | the person who is speaking or writing
+me | pronoun | the person who is speaking, when something is done to them (“he saw me”)
+my | determiner | belonging to the person who is speaking
+mine | pronoun | the one that belongs to me (“that is mine”)
+myself | pronoun | me again, as the one who acts and is acted on (“I hurt myself”) | I and nobody else (“I made it myself”)
+you | pronoun | the person or people spoken to | people in general (“you never know”)
+your | determiner | belonging to the person spoken to
+yours | pronoun | the one that belongs to you
+yourself, yourselves | pronoun | you again, as the one who acts and is acted on (“help yourself”) | you and nobody else
+he | pronoun | the man, boy or male animal already spoken of
+him | pronoun | that man or boy, when something is done to him (“I know him”)
+his | determiner | belonging to him
+his | pronoun | the one that belongs to him
+himself | pronoun | him again, as the one who acts and is acted on (“he cut himself”) | he and nobody else
+she | pronoun | the woman, girl or female animal already spoken of | a ship or a country, in older books
+her | pronoun | that woman or girl, when something is done to her (“I know her”)
+her | determiner | belonging to her
+hers | pronoun | the one that belongs to her
+herself | pronoun | her again, as the one who acts and is acted on | she and nobody else
+it | pronoun | the thing, animal or matter already spoken of | stands for the weather, the time or the general situation (“it is raining”) | points to what comes later (“it is hard to say”)
+its | determiner | belonging to it
+itself | pronoun | it again, as what acts and is acted on (“the door closed itself”) | by itself: alone; without help
+we | pronoun | the person who is speaking and one or more others
+us | pronoun | me and the others, when something is done to us (“tell us”)
+our | determiner | belonging to us
+ours | pronoun | the one that belongs to us
+ourselves | pronoun | us again, as those who act and are acted on | we and nobody else
+they | pronoun | the people, animals or things already spoken of | one person, when it is not said whether a man or a woman (“somebody left; they forgot a hat”) | people in general (“they say it will snow”)
+them | pronoun | those people, animals or things, when something is done to them (“I saw them”)
+em, 'em | pronoun | them (spoken)
+their | determiner | belonging to them
+theirs | pronoun | the one that belongs to them
+themselves | pronoun | them again, as those who act and are acted on | they and nobody else
+one | pronoun | a single person or thing of a kind already named (“the red one”) | people in general (more formal) (“one never knows”)
+oneself | pronoun | a person's own self (“to wash oneself”)
+thou | pronoun | you, when speaking to one person (an old word)
+thee | pronoun | you, when something is done to one person (an old word)
+thy | determiner | your (an old word, for one person)
+thine | pronoun | yours (an old word, for one person)
+thyself | pronoun | yourself (an old word)
+ye | pronoun | you, when speaking to several people (an old word) | the, on signs that are meant to look old (“Ye Olde Inn”)
+this | determiner | the one that is here, or is being spoken of now (“this book”) | the present (“this week”)
+these | determiner | the ones that are here, or are being spoken of now (“these shoes”)
+that | determiner | the one that is there, or was spoken of before (“that house”)
+that | conjunction | begins what somebody says, thinks or feels (“she said that she knew”) | shows a result or a purpose (“so loud that it hurt”)
+that | pronoun | which; who (“the man that I met”)
+those | determiner | the ones that are there, or were spoken of before (“those trees”)
+who | pronoun | what person or people (“who is there?”) | begins more about a person (“the woman who called”)
+whom | pronoun | who, when something is done to that person (more formal) (“whom did you see?”)
+whose | determiner | belonging to which person (“whose hat is this?”) | belonging to the one just named (“a boy whose dog was lost”)
+which | determiner | what one or ones, from a number of them (“which way?”)
+which | pronoun | begins more about a thing (“the bus, which was late, …”)
+what | pronoun | asks for a name, a fact or a thing (“what is that?”) | the thing that (“I saw what you did”) | shows surprise (“what a day!”)
+whoever, whomever | pronoun | any person who; no matter who
+whichever | determiner | any one that; no matter which
+whatever | pronoun | anything that; no matter what (“whatever you do”) | shows that somebody does not care (informal)
+whatsoever | adverb | at all (“no reason whatsoever”)
+when | adverb | at what time (“when did it happen?”)
+when | conjunction | at the time that (“when I was young”) | although; considering that
+whenever | conjunction | at any time that; every time that
+where | adverb | in or to what place (“where are you?”)
+where | conjunction | in or to the place that (“stay where you are”)
+wherever | conjunction | in or to any place that; no matter where
+whence | adverb | from where (an old or formal word)
+whither | adverb | to where (an old word)
+whereby | conjunction | by which; because of which
+wherein | conjunction | in which; in what way (formal)
+whereupon | conjunction | and right after that
+why | adverb | for what reason (“why did you go?”)
+how | adverb | in what way (“how does it work?”) | to what degree (“how old is she?”) | in what state (“how are you?”)
+however | adverb | but; in spite of that (“it was late; however, he stayed”) | no matter how (“however hard he tried”)
+somebody, someone | pronoun | a person who is not named or not known
+something | pronoun | a thing that is not named or not known
+anybody, anyone | pronoun | any person; no matter who
+anything | pronoun | any thing; no matter what
+everybody, everyone | pronoun | every person; all people
+everything | pronoun | all things
+nobody | pronoun | not one person
+none | pronoun | not one; not any (“none of them came”)
+nothing | pronoun | not one thing (“there was nothing to eat”)
+some | determiner | a number or an amount that is not stated (“some bread”) | one that is not named (“some day”) | about (“some fifty people”)
+any | determiner | one or more, no matter which (“any color will do”) | even the smallest amount or number (“have you any milk?”)
+every | determiner | each one, leaving nobody and nothing out (“every child”) | shows how often (“every two days”)
+each | determiner | every one, looked at one by one (“each house has a garden”)
+all | determiner | the whole of; every one of (“all night”, “all the men”)
+no | determiner | not any (“no money”)
+no | interjection | the opposite of yes: refuses, denies or disagrees
+yes | interjection | agrees, accepts or says that something is true
+not | adverb | makes the opposite of what is said (“it is not cold”)
+such | determiner | of this or that kind (“such people”) | so great or so much (“such a noise”)
+much | determiner | a large amount of (“much trouble”)
+many | determiner | a large number of (“many years”)
+more | determiner | a larger number or amount of (“more light”)
+most | determiner | the largest number or amount of | nearly all (“most people”)
+few | determiner | not many (“few people know”) | a few: some, but not many
+less | determiner | a smaller amount of (“less noise”)
+least | determiner | the smallest amount of | at least: not less than; anyway
+several | determiner | more than two, but not many
+enough | determiner | as much or as many as needed
+other | determiner | not the same one; a different one | the second of two (“the other hand”) | the other day: not long ago
+another | determiner | one more (“another cup”) | a different one
+own | determiner | belonging to this person or thing and to nobody else (“her own room”)
+same | determiner | not different; exactly this one
+be | verb | to exist; to have a place, a quality or a name (“to be ill”) | helps another verb (“to be seen”)
+am, is, are | verb | forms of “be” for now: am with I, is with one person or thing, are with you and with more than one
+was, were | verb | forms of “be” for the past: was with one person or thing, were with you and with more than one
+been | verb | the form of “be” after have, has and had (“I have been ill”)
+have, has | verb | to own, hold or experience (“she has a dog”) | helps another verb to speak of what is done by now (“he has left”) | have to: must
+had | verb | the past of “have” | helps another verb to speak of what was done before (“he had left”) | had better: should
+do, does | verb | to act; to carry out (“do your work”) | helps another verb to ask, to deny or to insist (“do you know?”)
+did | verb | the past of “do”
+will | auxiliary verb | speaks of what is to come (“it will rain”) | shows that somebody is willing (“I will help”)
+would | auxiliary verb | what will happen, seen from the past (“he said he would come”) | what could happen under a condition (“I would if I could”) | used to; did often (“she would sit there for hours”) | a polite wish or question (“would you like tea?”)
+shall | auxiliary verb | will, with I and we (“we shall see”) | an offer or a suggestion (“shall we go?”) | a command or a promise, in older books
+should | auxiliary verb | what is right, wise or expected (“you should rest”) | if it happens that (“should you see him …”)
+can | auxiliary verb | to be able to; to know how to (“she can swim”) | to be allowed to
+could | auxiliary verb | the past of “can” (“he could not see”) | something that is possible (“it could rain”) | a polite question
+may | auxiliary verb | something that is possible (“it may rain”) | to be allowed to (“may I come in?”) | a wish (“may you live long”)
+might | auxiliary verb | something that is possible, but not certain (“he might come”) | the past of “may”
+must | auxiliary verb | to have to (“I must go”) | to be sure to be so (“you must be tired”)
+ought | auxiliary verb | ought to: should (“you ought to know”)
+need | auxiliary verb | to have to (“you need not come”)
+dare | auxiliary verb | to be brave enough to (“he dare not speak”)
+let | verb | to allow (“let him go”) | let us: a suggestion to do something together
+art | verb | are, with thou (an old form) (“thou art kind”)
+hast | verb | have, with thou (an old form)
+hath | verb | has (an old form)
+dost | verb | do, with thou (an old form)
+doth | verb | does (an old form)
+shalt | verb | shall, with thou (an old form)
+wilt | verb | will, with thou (an old form)
+there | adverb | in, at or to that place (“sit there”) | begins a sentence that says that something exists (“there is a problem”)
+here | adverb | in, at or to this place
+then | adverb | at that time | after that; next (“and then he left”) | in that case; so (“if you go, then I go”)
+thus | adverb | in this way; for this reason (more formal)
+hence | adverb | for this reason | from now (“a year hence”) | from here (an old use)
+too | adverb | also (“me too”) | more than is good or wanted (“too hot”)
+also | adverb | in addition; as well
+very | adverb | to a high degree (“very old”)
+very | adjective | exactly this one and no other (“the very man I wanted”)
+just | adverb | exactly (“just as I thought”) | only (“just a minute”) | a very short time ago (“he has just left”)
+only | adverb | no more than; nobody or nothing else (“only one”)
+only | adjective | the one and no other (“an only child”)
+even | adverb | shows that something is surprising (“even a child knows that”) | still more (“even better”) | even if: no matter whether
+oh, o | interjection | shows surprise, pain, joy or that somebody has just understood
+ah | interjection | shows surprise, pleasure, pity or relief
+aye, ay | interjection | yes (in Scotland and northern England, in old books and at sea)
+nay | interjection | no (an old word) | or rather; even
+alas | interjection | shows sorrow or regret
+hey | interjection | calls for attention or shows surprise
+hello, hullo, hallo | interjection | a greeting, also on the telephone
+goodbye | interjection | said when people part
+please | interjection | makes a question or a command polite
+hush | interjection | be quiet
+ouch, ow | interjection | said when something hurts suddenly
+huh | interjection | asks to hear it again, or shows doubt or surprise
+hmm, hm | interjection | said while thinking or when in doubt
+um, uh, er | interjection | a sound made while looking for the next word
+ugh | interjection | shows disgust
+wow | interjection | shows great surprise or admiration
+yeah, yep, yup | interjection | yes (informal)
+nope, nah | interjection | no (informal)
+okay, ok | interjection | all right; agreed
+etc, etcetera | adverb | and other things of the same kind (from Latin et cetera)
+gonna | verb | going to (spoken)
+gotta | verb | have got to; must (spoken)
+wanna | verb | want to (spoken)
+gimme | verb | give me (spoken)
+lemme | verb | let me (spoken)
+kinda | adverb | kind of; a little (spoken)
+dunno | verb | do not know (spoken)
+ain't | verb | am not, is not, are not; has not, have not (spoken)
+y'all | pronoun | you, when speaking to several people (southern United States)
+ma'am | noun | madam: a polite way to speak to a woman
+o'clock | adverb | shows the full hour (“at six o'clock”); short for “of the clock”
+'tis | verb | it is (an old form)
+'twas | verb | it was (an old form)
