@@ -10,7 +10,7 @@ import { wordsOf } from '../../pipeline/starts.js'
 configure({ useWebWorkers: false })
 const [file, root, python] = process.argv.slice(2)
 const files = new Map((await new ZipReader(new BlobReader(await openAsBlob(file))).getEntries()).map(e => [e.filename, e])), read = p => files.get(p).getData(new TextWriter())
-const map = JSON.parse(await read('META-INF/gold-readalong.json')), checks = []
+const map = JSON.parse(await read('META-INF/readalongfin.json')), checks = []
 for (const name of [...files.keys()].filter(f => f.endsWith('.smil')).sort()) {
     const smil = await read(name), pars = [...smil.matchAll(/<par\b[^>]*epub:type="storyteller:([^"]*)">\s*<text src="([^"#]*)#([^"]*)"\/>\s*<audio src="([^"]*)" clipBegin="([\d.]+)s" clipEnd="([\d.]+)s"/g)].map(([, state, page, id, audio, b, e]) => ({ state, page, id, audio, b: +b, e: +e }))
     if (!pars.length) continue

@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>What identifies a book beyond its item id, so that marks are found again after a file was moved.</summary>
 public sealed record BookFacts(string Title, string Author)
@@ -24,6 +24,8 @@ public sealed class MarkStore(string folder, ILogger logger)
     public const int MaxMarks = 5000;
     private const int KeepDeletedDays = 180; // a phone that was offline must not bring a deleted mark back
     private static readonly Lock _lock = new();
+
+    private static string? Text(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     private string FileOf(Guid user, Guid item) => Path.Combine(folder, user.ToString("N"), $"{item:N}.json");
 
@@ -52,12 +54,12 @@ public sealed class MarkStore(string folder, ILogger logger)
             var marks = Marks(file);
             mark = (JsonObject)mark.DeepClone();
             mark["id"] = id;
-            mark["updated"] = Stamp((string?)mark["updated"]);
+            mark["updated"] = Stamp(Text(mark["updated"]));
             mark.Remove("deleted");
             if (marks.TryGetPropertyValue(id, out var old) && old is not null)
             {
-                var deleted = (string?)old["deleted"];
-                if (string.CompareOrdinal(deleted ?? (string?)old["updated"], (string?)mark["updated"]) > 0)
+                var deleted = Text(old["deleted"]);
+                if (string.CompareOrdinal(deleted ?? Text(old["updated"]), Text(mark["updated"])) > 0)
                 {
                     return old.DeepClone(); // a newer version, or a later deletion, from another device
                 }
@@ -79,7 +81,7 @@ public sealed class MarkStore(string folder, ILogger logger)
         {
             var file = Read(user, item);
             var marks = Marks(file);
-            if (!marks.TryGetPropertyValue(id, out var old) || old?["deleted"] is not null || string.CompareOrdinal((string?)old?["updated"], Stamp(at)) > 0)
+            if (!marks.TryGetPropertyValue(id, out var old) || old?["deleted"] is not null || string.CompareOrdinal(Text(old?["updated"]), Stamp(at)) > 0)
             {
                 return;
             }
@@ -96,6 +98,15 @@ public sealed class MarkStore(string folder, ILogger logger)
         {
             var mine = Path.Combine(folder, user.ToString("N"));
             if (Directory.Exists(mine)) { Directory.Delete(mine, true); }
+        }
+    }
+
+    /// <summary>Everybody's, for good.</summary>
+    public void ForgetAll()
+    {
+        lock (_lock)
+        {
+            if (Directory.Exists(folder)) { Directory.Delete(folder, true); }
         }
     }
 
@@ -145,7 +156,7 @@ public sealed class MarkStore(string folder, ILogger logger)
     {
         var marks = Marks(file);
         var old = DateTime.UtcNow.AddDays(-KeepDeletedDays).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        foreach (var id in marks.Where(m => m.Value?["deleted"] is { } d && string.CompareOrdinal((string?)d, old) < 0).Select(m => m.Key).ToList())
+        foreach (var id in marks.Where(m => m.Value?["deleted"] is { } d && string.CompareOrdinal(Text(d), old) < 0).Select(m => m.Key).ToList())
         {
             marks.Remove(id);
         }
@@ -175,7 +186,7 @@ public sealed class MarkStore(string folder, ILogger logger)
 
             try
             {
-                if ((string?)JsonNode.Parse(File.ReadAllBytes(path))?["book"]?["key"] == facts.Key && !exists(other))
+                if (Text(JsonNode.Parse(File.ReadAllBytes(path))?["book"]?["key"]) == facts.Key && !exists(other))
                 {
                     File.Move(path, FileOf(user, item));
                     logger.LogInformation("ReadAlongFin: marks of {Title} followed the book to its new place", facts.Title);

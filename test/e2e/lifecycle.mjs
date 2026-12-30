@@ -9,9 +9,9 @@ import { JellyfinStore } from '../../src/store.js'
 
 const ROOT = join(DEV, 'jellyfin-test'), POC = join(DEV, 'poc')
 const base = 'http://127.0.0.1:18096', PLUGIN = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10'
-const PLUGINS = join(ROOT, 'data', 'plugins'), XML = join(PLUGINS, 'configurations', 'GoldTV.ReadAlong.xml')
+const PLUGINS = join(ROOT, 'data', 'plugins'), XML = join(PLUGINS, 'configurations', 'ReadAlongFin.xml')
 const creds = JSON.parse(readFileSync(join(ROOT, 'test-credentials.json'), 'utf8'))
-const auth = t => ({ Authorization: `MediaBrowser Client="GoldReadAlongTest", Device="life", DeviceId="gra-life", Version="0.4.1"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
+const auth = t => ({ Authorization: `MediaBrowser Client="ReadAlongFinTest", Device="life", DeviceId="gra-life", Version="0.4.1"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
 // a restart cuts connections, also the one that asked for it: ask once more
 const again = async f => { try { return await f() } catch { await new Promise(r => setTimeout(r, 1500)); return f() } }
 // 503: Jellyfin's start-up server answers, the real one is not there yet
@@ -30,7 +30,7 @@ const test = async (name, fn) => { n++; try { const x = await fn(); console.log(
 const tool = action => execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(POC, 'tools', 'jellyfin-test.ps1'), action], { encoding: 'utf8', timeout: 180000 })
 
 const me = await json('POST', '/Users/AuthenticateByName', null, { Username: creds.admin.name, Pw: creds.admin.password }), T = me.AccessToken
-const version = JSON.parse(readFileSync(join(POC, 'plugin', 'meta.json'), 'utf8')).version, folder = join(PLUGINS, `Gold Read-Along_${version}`)
+const version = JSON.parse(readFileSync(join(POC, 'plugin', 'meta.json'), 'utf8')).version, folder = join(PLUGINS, `ReadAlongFin_${version}`)
 const books = (await json('GET', `/Items?recursive=true&includeItemTypes=Book&fields=Path&userId=${me.User.Id}`, T)).Items
 
 async function restart() { // what the dashboard's button sends
@@ -46,12 +46,12 @@ async function restart() { // what the dashboard's button sends
     process.kill(+pid, 0) // throws if this is no longer the same process
     for (let i = 0; i < 40 && !await inPage(); i++) await sleep(500)
 }
-const inPage = async () => (await again(async () => (await fetch(`${base}/web/index.html`)).text())).includes('id="gold-readalong-player"')
-const inConfig = async () => (await again(async () => (await fetch(`${base}/web/config.json?_=${Date.now()}`)).text())).includes('GoldReadAlongPlayer')
+const inPage = async () => (await again(async () => (await fetch(`${base}/web/index.html`)).text())).includes('id="readalongfin-player"')
+const inConfig = async () => (await again(async () => (await fetch(`${base}/web/config.json?_=${Date.now()}`)).text())).includes('ReadAlongFinPlayer')
 const free = f => { try { renameSync(f, `${f}.x`); renameSync(`${f}.x`, f); closeSync(openSync(f, 'r+')); return true } catch { return false } }
 
 await test('the record on a real server: other data stays, no home page settings are made of it', async () => {
-    const user = me.User.Id, item = books[0].Id, id = `goldreadalong-${item}`, url = `/DisplayPreferences/${id}?userId=${user}&client=GoldReadAlong`
+    const user = me.User.Id, item = books[0].Id, id = `readalongfin-${item}`, url = `/DisplayPreferences/${id}?userId=${user}&client=ReadAlongFin`
     const old = await json('GET', url, T)
     const api = { serverId: () => 's', accessToken: () => T, getCurrentUserId: () => user, getUrl: p => `${base}/${p}`,
         getDisplayPreferences: (i, u, c) => json('GET', `/DisplayPreferences/${i}?userId=${u}&client=${c}`, T), updateDisplayPreferences: (i, dto, u, c) => json('POST', `/DisplayPreferences/${i}?userId=${u}&client=${c}`, T, dto) }
@@ -61,7 +61,7 @@ await test('the record on a real server: other data stays, no home page settings
     await store.save({ v: 1, fraction: 0.2, updated: new Date().toISOString() })
     const now = (await json('GET', url, T)).CustomPrefs
     assert(now.bookmarks === '[1]' && JSON.parse(now.position).fraction === 0.2, JSON.stringify(now))
-    const rows = execFileSync('python', ['-c', `import sqlite3,sys;c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);print(c.execute("select count(*) from HomeSection h join DisplayPreferences d on d.Id=h.DisplayPreferencesId where d.Client='GoldReadAlong'").fetchone()[0])`, join(ROOT, 'data', 'data', 'jellyfin.db').replaceAll('\\', '/')], { encoding: 'utf8' }).trim()
+    const rows = execFileSync('python', ['-c', `import sqlite3,sys;c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);print(c.execute("select count(*) from HomeSection h join DisplayPreferences d on d.Id=h.DisplayPreferencesId where d.Client='ReadAlongFin'").fetchone()[0])`, join(ROOT, 'data', 'data', 'jellyfin.db').replaceAll('\\', '/')], { encoding: 'utf8' }).trim()
     await json('POST', url, T, { ...old, CustomPrefs: old.CustomPrefs?.position ? { position: old.CustomPrefs.position } : {} })
     assert(rows === '0', `${rows} home page rows were stored for our client`)
 })
@@ -70,11 +70,11 @@ await test('restarted from the dashboard three times: the reader is offered ever
 })
 await test('updated while Jellyfin runs, then restarted from the dashboard: the reader is back', async () => {
     const aside = join(DEV, 'work', 'life'); mkdirSync(aside, { recursive: true })
-    const old = join(aside, `old-${Date.now()}.dll`), dll = join(folder, 'GoldTV.ReadAlong.dll')
-    renameSync(dll, old); copyFileSync(join(POC, 'dist', 'plugin', 'GoldTV.ReadAlong.dll'), dll)
+    const old = join(aside, `old-${Date.now()}.dll`), dll = join(folder, 'ReadAlongFin.dll')
+    renameSync(dll, old); copyFileSync(join(POC, 'dist', 'plugin', 'ReadAlongFin.dll'), dll)
     await restart()
     assert(await inPage(), 'the reader is gone')
-    const info = await json('GET', `/GoldReadAlong/Items/${books[0].Id}/Info`, T)
+    const info = await json('GET', `/ReadAlongFin/Items/${books[0].Id}/Info`, T)
     assert(info.version === version, info.version)
     // The old file stays in use until Jellyfin is really closed. That is not our doing: after Dashboard > Restart
     // Jellyfin keeps its whole former self in memory (SetupServer._setupServer, shared JSON type caches), with all plugins.
@@ -91,7 +91,7 @@ await test('uninstalled: no settings, no player, no address left; places in book
         for (let i = 0; i < 100 && !await fetch(`${base}/System/Info/Public`).then(r => r.ok, () => false); i++) await sleep(300)
         process.kill(+pid, 0); await sleep(3000)
         assert(!await inPage() && !await inConfig(), 'the player is still in the page')
-        assert((await call('GET', `/GoldReadAlong/Items/${books[0].Id}/Info`, T)).status === 404, 'the address still answers')
+        assert((await call('GET', `/ReadAlongFin/Items/${books[0].Id}/Info`, T)).status === 404, 'the address still answers')
         assert(!existsSync(XML), 'the settings file came back')
         return `plugin folder ${existsSync(folder) ? 'marked for removal' : 'removed'}`
     } finally {
@@ -101,7 +101,7 @@ await test('uninstalled: no settings, no player, no address left; places in book
 await test('installed again after that: works as before', async () => {
     for (let i = 0; i < 40 && !await inPage(); i++) await sleep(500)
     const t = (await json('POST', '/Users/AuthenticateByName', null, { Username: creds.admin.name, Pw: creds.admin.password })).AccessToken
-    const info = await json('GET', `/GoldReadAlong/Items/${books[0].Id}/Info`, t)
+    const info = await json('GET', `/ReadAlongFin/Items/${books[0].Id}/Info`, t)
     assert(await inPage() && info.version === version, 'not back')
 })
 console.log(`${n - bad}/${n} passed`)

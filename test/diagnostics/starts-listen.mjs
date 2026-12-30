@@ -8,7 +8,7 @@ import { JELLYFIN } from '../../paths.mjs'
 configure({ useWebWorkers: false })
 const [file, root, python, ...names] = process.argv.slice(2), BEFORE = 6, AFTER = 9
 const files = new Map((await new ZipReader(new BlobReader(await openAsBlob(file))).getEntries()).map(e => [e.filename, e])), read = p => files.get(p).getData(new TextWriter())
-const map = JSON.parse(await read('META-INF/gold-readalong.json')), places = []
+const map = JSON.parse(await read('META-INF/readalongfin.json')), places = []
 for (const name of [...files.keys()].filter(f => f.endsWith('.smil') && names.some(n => f.includes(n)))) {
     const smil = await read(name), pars = [...smil.matchAll(/<par\b[^>]*epub:type="storyteller:([^"]*)">\s*<text src="([^"#]*)#([^"]*)"\/>\s*<audio src="([^"]*)" clipBegin="([\d.]+)s" clipEnd="([\d.]+)s"/g)].map(([, state, page, id, , b, e]) => ({ state, page, id, b: +b, e: +e })), first = pars.find(p => p.state !== 'audio-only')
     const html = await read(posix.join(posix.dirname(name), decodeURIComponent(first.page))), text = id => { const m = new RegExp(`<span\\b[^>]*\\sid="${id.replace(/[.]/g, '\\.')}"[^>]*>([\\s\\S]*?)</span>`).exec(html); return m ? m[1].replace(/<[^>]+>/g, '').trim() : '' }

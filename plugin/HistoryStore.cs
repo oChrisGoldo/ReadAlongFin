@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>
 /// How long somebody listened and read, which books they finished, and their goals: one file per user, beside the
@@ -257,6 +257,21 @@ public sealed class HistoryStore(string folder, ILogger logger)
             foreach (var file in Directory.EnumerateFiles(folder, $"{user:N}.json*"))
             {
                 File.Delete(file);
+            }
+        }
+    }
+
+    /// <summary>Everybody's, goals too. Devices still hold the last days; each of them is told once to begin again, as after <see cref="Clear"/>.</summary>
+    public void ForgetAll()
+    {
+        lock (_lock)
+        {
+            foreach (var user in Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.json").Select(f => Guid.TryParse(Path.GetFileNameWithoutExtension(f), out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList() : [])
+            {
+                Clear(user);
+                var file = Read(user);
+                file.Remove("goals");
+                Write(user, file);
             }
         }
     }

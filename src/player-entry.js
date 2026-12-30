@@ -1,26 +1,27 @@
-// Head-injected stub (built to dist/gold-readalong-player.js, ~4 KB, inlined into
+// Head-injected stub (built to dist/readalongfin-player.js, ~4 KB, inlined into
 // index.html). Registers the media-player plugin with jellyfin-web on every page load,
 // but downloads the reader bundle only when a book is opened.
 //
 // Config, set by the same injected snippet:
-//   window.GoldReadAlongConfig = { bundleUrl: '<url of gold-readalong.js>' }
+//   window.ReadAlongFinConfig = { bundleUrl: '<url of readalongfin.js>' }
+import './former.js'
 import { createPlayerClass } from './jellyfin.js'
 import { showFormats } from './formats.js'
 import { openWithBooks } from './landing.js'
 
 let pending = null
 function loadApi() {
-    if (globalThis.GoldReadAlong?.openReader) return Promise.resolve(globalThis.GoldReadAlong)
+    if (globalThis.ReadAlongFin?.openReader) return Promise.resolve(globalThis.ReadAlongFin)
     return pending ??= new Promise((resolve, reject) => {
         const s = document.createElement('script')
-        s.src = globalThis.GoldReadAlongConfig?.bundleUrl ?? 'goldreadalong/gold-readalong.js'
+        s.src = globalThis.ReadAlongFinConfig?.bundleUrl ?? 'readalongfin/readalongfin.js'
         s.async = true
         const fail = why => { clearTimeout(timer); pending = null; s.remove(); reject(new Error(why)) }
         const timer = setTimeout(() => fail('the reader took too long to load'), 20000)
         s.onload = () => {
-            if (!globalThis.GoldReadAlong?.openReader) return fail('reader bundle loaded but did not initialise')
+            if (!globalThis.ReadAlongFin?.openReader) return fail('reader bundle loaded but did not initialise')
             clearTimeout(timer)
-            resolve(globalThis.GoldReadAlong)
+            resolve(globalThis.ReadAlongFin)
         }
         s.onerror = () => fail(`could not load ${s.src}`)
         document.head.append(s)
@@ -38,6 +39,6 @@ XMLHttpRequest.prototype.open = function (method, url, ...rest) {
     return xhrOpen.call(this, method, url === 'config.json' ? freshConfig : url, ...rest)
 }
 
-globalThis.GoldReadAlongPlayer = async () => createPlayerClass({ loadApi })
+globalThis.ReadAlongFinPlayer = async () => createPlayerClass({ loadApi })
 openWithBooks()
-if (globalThis.GoldReadAlongConfig?.formats === true) showFormats()
+if (globalThis.ReadAlongFinConfig?.formats === true) showFormats()

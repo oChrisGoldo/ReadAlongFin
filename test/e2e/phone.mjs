@@ -29,7 +29,7 @@ const test = async (name, fn) => {
     try { const n = await fn(); results.push(true); console.log(`ok   - ${name}  (${n})`) }
     catch (e) { results.push(false); console.log(`FAIL - ${name}\n       ${String(e?.message ?? e).split('\n').slice(0, 5).join('\n       ')}`) }
 }
-const auth = t => `MediaBrowser Client="GoldReadAlongTest", Device="phone", DeviceId="gra-phone", Version="0.1.0"${t ? `, Token="${t}"` : ''}`
+const auth = t => `MediaBrowser Client="ReadAlongFinTest", Device="phone", DeviceId="gra-phone", Version="0.1.0"${t ? `, Token="${t}"` : ''}`
 const api = async (method, path, token, body) => {
     const r = await fetch(base + path, { method, headers: { Authorization: auth(token), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     if (!r.ok) throw new Error(`${method} ${path} ${r.status}`)
@@ -40,7 +40,7 @@ const books = (await api('GET', `/Items?recursive=true&includeItemTypes=Book&fie
 const book = books.find(i => i.Path?.endsWith(BOOK))
 assert(book, `${BOOK} is not in the test library`)
 /** Start every test without a stored place. */
-const forget = () => api('POST', `/DisplayPreferences/goldreadalong-${book.Id}?userId=${me.User.Id}&client=GoldReadAlong`, me.AccessToken, { Id: `goldreadalong-${book.Id}`, Client: 'GoldReadAlong', CustomPrefs: {} })
+const forget = () => api('POST', `/DisplayPreferences/readalongfin-${book.Id}?userId=${me.User.Id}&client=ReadAlongFin`, me.AccessToken, { Id: `readalongfin-${book.Id}`, Client: 'ReadAlongFin', CustomPrefs: {} })
 
 const browser = await chromium.launch({
     executablePath: arg('browser', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
@@ -74,7 +74,7 @@ async function phone({ mbit = 0, delay = 80, init } = {}) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true })
     if (init) await ctx.addInitScript(init)
     const page = await ctx.newPage(), parts = []
-    page.on('response', async r => { if (/GoldReadAlong.*\/Parts\?/.test(r.url())) parts.push(...(await r.json().catch(() => ({ parts: [] }))).parts) })
+    page.on('response', async r => { if (/ReadAlongFin.*\/Parts\?/.test(r.url())) parts.push(...(await r.json().catch(() => ({ parts: [] }))).parts) })
     await page.goto(`${web}/web/#/login`)
     const end = Date.now() + 60000
     while (!(await page.evaluate(() => !location.hash.includes('login')).catch(() => false))) {
@@ -97,24 +97,24 @@ async function phone({ mbit = 0, delay = 80, init } = {}) {
     const btn = page.locator('.mainDetailButtons .btnPlay:not(.hide), .mainDetailButtons .btnResume:not(.hide)').first()
     await btn.waitFor({ timeout: 30000 })
     await btn.tap()
-    await page.waitForFunction(() => document.getElementById('goldReadAlong')?.shadowRoot?.querySelector('.loading')?.hidden === true, null, { timeout: 60000 })
+    await page.waitForFunction(() => document.getElementById('readAlongFin')?.shadowRoot?.querySelector('.loading')?.hidden === true, null, { timeout: 60000 })
     // the first narrated page of the story, with text to tap on
-    await page.evaluate(() => { const s = document.getElementById('goldReadAlong').shadowRoot.querySelector('.scrub input'); s.value = '30'; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')) })
+    await page.evaluate(() => { const s = document.getElementById('readAlongFin').shadowRoot.querySelector('.scrub input'); s.value = '30'; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')) })
     await sleep(1500)
     const cdp = await ctx.newCDPSession(page)
     await cdp.send('Network.enable')
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
     if (mbit) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: delay, downloadThroughput: mbit * 125000, uploadThroughput: 250000 })
     const got = { bytes: 0, urls: new Set(), parts }
-    cdp.on('Network.requestWillBeSent', e => { if (/GoldReadAlong\/Items\/.*\/Audio/.test(e.request.url)) got.urls.add(e.requestId) })
+    cdp.on('Network.requestWillBeSent', e => { if (/ReadAlongFin\/Items\/.*\/Audio/.test(e.request.url)) got.urls.add(e.requestId) })
     cdp.on('Network.dataReceived', e => { if (got.urls.has(e.requestId)) got.bytes += e.encodedDataLength || e.dataLength })
     const peek = async () => JSON.parse((await cdp.send('Runtime.evaluate', { userGesture: false, returnByValue: true, expression: `(() => {
-        const r = document.getElementById('goldReadAlong').shadowRoot, a = r.querySelector('audio'), d = r.querySelector('foliate-view').renderer.getContents()[0].doc
+        const r = document.getElementById('readAlongFin').shadowRoot, a = r.querySelector('audio'), d = r.querySelector('foliate-view').renderer.getContents()[0].doc
         return JSON.stringify({ sound: !a.paused && a.currentTime > 0 && a.readyState > 2, time: a.currentTime, paused: a.paused, active: d.querySelector('.gra-active')?.id ?? null,
             status: r.querySelector('.status').textContent, button: r.querySelector('[data-act=play]').getAttribute('aria-label'), finger: navigator.userActivation.isActive }) })()` })).result.value)
     /** Lines on the screen now, as places to put a finger. */
     const lines = () => page.evaluate(() => {
-        const v = document.getElementById('goldReadAlong').shadowRoot.querySelector('foliate-view'), d = v.renderer.getContents()[0].doc
+        const v = document.getElementById('readAlongFin').shadowRoot.querySelector('foliate-view'), d = v.renderer.getContents()[0].doc
         const f = d.defaultView.frameElement.getBoundingClientRect(), out = []
         for (const el of d.querySelectorAll('[data-gra-seekable]')) for (const q of [...el.getClientRects()].slice(0, 1)) {
             const x = f.left + q.left + Math.min(q.width / 2, 40), y = f.top + q.top + q.height / 2
@@ -122,7 +122,7 @@ async function phone({ mbit = 0, delay = 80, init } = {}) {
         }
         return out
     })
-    const spot = act => page.evaluate(a => { const b = document.getElementById('goldReadAlong').shadowRoot.querySelector(`[data-act=${a}]`).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } }, act)
+    const spot = act => page.evaluate(a => { const b = document.getElementById('readAlongFin').shadowRoot.querySelector(`[data-act=${a}]`).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } }, act)
     /** Wait until every earlier tap (evaluate counts as one) has expired, then put a finger down once. */
     const finger = async ({ x, y }) => {
         for (let i = 0; i < 20 && (await peek()).finger; i++) await sleep(500)
@@ -145,7 +145,7 @@ async function phone({ mbit = 0, delay = 80, init } = {}) {
     return { ctx, page, peek, lines, spot, finger, sound, got, app }
 }
 /** The picture that keeps the screen on where there is no wake lock (src/awake.js). */
-const FILM = '(() => { const v = document.getElementById("goldReadAlong").shadowRoot.querySelector("video.awake"); return !!v && !v.paused && v.videoWidth > 0 })()'
+const FILM = '(() => { const v = document.getElementById("readAlongFin").shadowRoot.querySelector("video.awake"); return !!v && !v.paused && v.videoWidth > 0 })()'
 const near = (a, b) => Math.abs(+(a?.match(/(\d+)$/)?.[1] ?? NaN) - +(b?.match(/(\d+)$/)?.[1] ?? NaN)) <= 1
 const mb = got => `${(got.bytes / 1e6).toFixed(1)} MB fetched`
 
@@ -213,7 +213,7 @@ await test('a chapter comes with a small index: little is fetched before the fir
     await p.finger(line)
     let first = null
     for (let i = 0; i < 200 && !first; i++) { const s = await p.peek(); if (s.sound) first = p.got.bytes; else await sleep(60) }
-    const src = await p.app(`document.getElementById('goldReadAlong').shadowRoot.querySelector('audio').currentSrc.replace(/ApiKey=[^&]+/, '')`)
+    const src = await p.app(`document.getElementById('readAlongFin').shadowRoot.querySelector('audio').currentSrc.replace(/ApiKey=[^&]+/, '')`)
     await p.ctx.close()
     assert(/[?&]a=\d+&b=\d+/.test(src), `not a part: ${src}`)
     assert(first && first < 3.5e6, `${first / 1e6} MB before the first sound`)
@@ -232,7 +232,7 @@ await test('from one part to the next: no break to speak of, the highlight stays
     await p.sound(await p.finger(await p.spot('play')), 30000)
     // go close to the end of this part and listen on
     await p.page.evaluate(() => {
-        const a = document.getElementById('goldReadAlong').shadowRoot.querySelector('audio')
+        const a = document.getElementById('readAlongFin').shadowRoot.querySelector('audio')
         a.currentTime = a.duration - 6
         window.__seam = { src: a.currentSrc, last: 0, first: 0, log: [] }
         const look = () => {
@@ -249,7 +249,7 @@ await test('from one part to the next: no break to speak of, the highlight stays
     const seen = []
     for (let i = 0; i < 6; i++) {
         await sleep(900)
-        const x = await p.peek(), [src, says] = await p.app(`(() => { const a = document.getElementById('goldReadAlong').shadowRoot.querySelector('audio'); return [a.currentSrc, +a.dataset.start] })()`)
+        const x = await p.peek(), [src, says] = await p.app(`(() => { const a = document.getElementById('readAlongFin').shadowRoot.querySelector('audio'); return [a.currentSrc, +a.dataset.start] })()`)
         const a = +new URL(src).searchParams.get('a'), from = p.got.parts.find(q => q.a === a)?.from
         assert(from === says, `the server says the part begins at ${from}, the reader ${says}`)
         seen.push({ id: x.active, t: from + x.time, ok: x.active ? clips.get(x.active)?.some(c => from + x.time >= c[0] - 0.4 && from + x.time <= c[1] + 0.6) : unread.some(c => from + x.time >= c[0] - 0.1 && from + x.time <= c[1] + 0.6) })
@@ -276,12 +276,12 @@ await test('Android app: lock screen shows the chapter and works; unplugged head
     await pm('nextTrack()'); await sleep(2500); const d = { ...await last(), ...await p.peek() }
     await pm('seekMs(65000)'); await sleep(2500); const e = { ...await last(), ...await p.peek() }
     // faster: the app counts on by itself, one second per second, so its times have to be real time as well
-    const speed = v => p.page.evaluate(v => { const s = document.getElementById('goldReadAlong').shadowRoot.querySelector('footer [name=speed]'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })) }, v)
+    const speed = v => p.page.evaluate(v => { const s = document.getElementById('readAlongFin').shadowRoot.querySelector('footer [name=speed]'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })) }, v)
     await speed('2'); await sleep(300); const fast = await last(); await pm('seekMs(20000)'); await sleep(400); const there = await last(); await speed('1'); await sleep(300); const slow = await last()
     await pm('playPause()'); await sleep(400); const f = await p.peek()
     const time = async () => (await last()).position
     const t0 = await time(); await pm('fastForward()'); await sleep(700); const t1 = await time(); await pm('rewind()'); await sleep(700); const t2 = await time()
-    await p.page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=close]').click()); await sleep(1500)
+    await p.page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=close]').click()); await sleep(1500)
     const end = await p.app('({ last: window.__native.at(-1).what, restored: window.NativeShell.updateMediaSession === window.__original, next: Object.hasOwn(window.NavigationHelper.playbackManager, "nextTrack"), pause: !Object.hasOwn(window.NavigationHelper.playbackManager, "pause") })')
     await p.ctx.close()
     assert(before === 0, `${before} reports before any narration`)
@@ -307,7 +307,7 @@ await test('browser: media keys work for the book, and are given back to Jellyfi
     await p.app('window.__keys.pause({ action: "pause" }); 1'); await sleep(400)
     const paused = await p.peek()
     await p.app('window.__keys.play({ action: "play" }); 1'); await p.sound(Date.now(), 8000); const film = await p.app(FILM), state = await p.app('navigator.mediaSession.playbackState')
-    await p.page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=close]').click()); await sleep(1500)
+    await p.page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=close]').click()); await sleep(1500)
     const has = await p.app('Object.entries(window.__keys).filter(([, f]) => f).map(([a]) => a).sort().join()')
     const calm = await p.app('(() => { try { window.__keys.nexttrack({ action: "nexttrack" }); return "ok" } catch (e) { return String(e) } })()')
     await p.ctx.close()

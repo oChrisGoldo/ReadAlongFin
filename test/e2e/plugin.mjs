@@ -10,7 +10,7 @@ import { join } from 'node:path'
 const base = 'http://127.0.0.1:18096'
 const PLUGIN = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10'
 const creds = JSON.parse(readFileSync(join(DEV, 'jellyfin-test\\test-credentials.json'), 'utf8'))
-const auth = t => ({ Authorization: `MediaBrowser Client="GoldReadAlongTest", Device="plugin-test", DeviceId="gra-plugin", Version="0.2.0"${t ? `, Token="${t}"` : ''}` })
+const auth = t => ({ Authorization: `MediaBrowser Client="ReadAlongFinTest", Device="plugin-test", DeviceId="gra-plugin", Version="0.2.0"${t ? `, Token="${t}"` : ''}` })
 const req = (method, path, token, { body, headers } = {}) => fetch(base + path, { method, headers: { ...auth(token), ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined })
 const json = async (...a) => { const r = await req(...a); if (!r.ok) throw new Error(`${a[0]} ${a[1]} -> ${r.status}`); const t = await r.text(); return t ? JSON.parse(t) : null }
 const login = async (name, pw) => json('POST', '/Users/AuthenticateByName', null, { body: { Username: name, Pw: pw } })
@@ -29,8 +29,8 @@ const items = (await json('GET', `/Items?recursive=true&includeItemTypes=Book&fi
 const byFile = re => items.find(i => re.test(i.Path ?? ''))
 const prince = byFile(/The Happy Prince and Other Tales \(readaloud\)\.epub$/)
 assert(prince, 'test book not indexed')
-const audio = (id, path, q = '') => `/GoldReadAlong/Items/${id}/Audio?path=${encodeURIComponent(path)}${q}`
-const info = await json('GET', `/GoldReadAlong/Items/${prince.Id}/Info`, T)
+const audio = (id, path, q = '') => `/ReadAlongFin/Items/${id}/Audio?path=${encodeURIComponent(path)}${q}`
+const info = await json('GET', `/ReadAlongFin/Items/${prince.Id}/Info`, T)
 const tracks = Object.keys(info.tracks)
 
 await test('book info lists every narration file as streamable', async () => {
@@ -67,10 +67,10 @@ await test('HTTP ranges: middle, open end, last bytes, past the end, HEAD, If-Ra
 
 await test('no sign-in, no audio; a wrong token is refused; the reader script itself is public', async () => {
     const codes = []
-    for (const [path, t] of [[`/GoldReadAlong/Items/${prince.Id}/Info`], [audio(prince.Id, tracks[0])], [audio(prince.Id, tracks[0], '&ApiKey=0123456789abcdef0123456789abcdef')], [audio(prince.Id, tracks[0]), 'nonsense']]) codes.push((await req('GET', path, t)).status)
+    for (const [path, t] of [[`/ReadAlongFin/Items/${prince.Id}/Info`], [audio(prince.Id, tracks[0])], [audio(prince.Id, tracks[0], '&ApiKey=0123456789abcdef0123456789abcdef')], [audio(prince.Id, tracks[0]), 'nonsense']]) codes.push((await req('GET', path, t)).status)
     assert(codes.every(c => c === 401), codes.join())
-    const js = await fetch(`${base}/GoldReadAlong/Client/gold-readalong.js?v=whatever`)
-    assert(js.status === 200 && js.headers.get('cache-control') === 'no-cache' && (await js.text()).includes('GoldReadAlong'), 'bundle')
+    const js = await fetch(`${base}/ReadAlongFin/Client/readalongfin.js?v=whatever`)
+    assert(js.status === 200 && js.headers.get('cache-control') === 'no-cache' && (await js.text()).includes('ReadAlongFin'), 'bundle')
     const viaUrl = await fetch(base + audio(prince.Id, tracks[0], `&ApiKey=${T}`), { headers: { Range: 'bytes=0-9' } })
     assert(viaUrl.status === 206, `token in the address (what <audio> uses): ${viaUrl.status}`)
     return '401 four times out of four'
@@ -82,7 +82,7 @@ await test('a user without access to the library gets the same answer as for a b
     try {
         await json('POST', `/Users/${u.Id}/Policy`, T, { body: { ...u.Policy, EnableAllFolders: false, EnabledFolders: [] } })
         const t = (await login(name, pw)).AccessToken
-        const codes = [(await req('GET', `/GoldReadAlong/Items/${prince.Id}/Info`, t)).status, (await req('GET', audio(prince.Id, tracks[0]), t)).status, (await req('GET', audio('00000000-0000-0000-0000-0000000000aa', tracks[0]), t)).status]
+        const codes = [(await req('GET', `/ReadAlongFin/Items/${prince.Id}/Info`, t)).status, (await req('GET', audio(prince.Id, tracks[0]), t)).status, (await req('GET', audio('00000000-0000-0000-0000-0000000000aa', tracks[0]), t)).status]
         assert(codes.every(c => c === 404), codes.join())
         return '404, 404, 404'
     } finally { await req('DELETE', `/Users/${u.Id}`, T) }
@@ -101,14 +101,14 @@ const hostile = join(DEV, 'books\\hostile-map.epub')
 if (existsSync(hostile)) await test('a hostile book that names other files on the server gets nothing', async () => {
     const h = byFile(/hostile-map\.epub$/)
     assert(h, 'hostile-map.epub is not indexed yet')
-    const t = (await json('GET', `/GoldReadAlong/Items/${h.Id}/Info`, T)).tracks
+    const t = (await json('GET', `/ReadAlongFin/Items/${h.Id}/Info`, T)).tracks
     assert(Object.keys(t).length >= 6 && Object.values(t).every(x => !x.available), JSON.stringify(t))
     for (const p of Object.keys(t)) assert((await req('GET', audio(h.Id, p), T)).status === 404, `${p} served`)
     return `${Object.keys(t).length} outside references, none served`
 })
 const slim = byFile(/The Happy Prince M4B\.epub$/)
 if (slim) await test('slim read-along: audio comes from the original M4B, by range', async () => {
-    const t = (await json('GET', `/GoldReadAlong/Items/${slim.Id}/Info`, T)).tracks
+    const t = (await json('GET', `/ReadAlongFin/Items/${slim.Id}/Info`, T)).tracks
     const [name, v] = Object.entries(t)[0]
     const file = join(DEV, 'fixtures\\happy-prince-m4b\\audio\\The Happy Prince.m4b')
     assert(Object.keys(t).length === 1 && v.available && v.kind === 'library' && v.bytes === statSync(file).size, JSON.stringify(t))
@@ -117,9 +117,9 @@ if (slim) await test('slim read-along: audio comes from the original M4B, by ran
     return `EPUB ${(statSync(slim.Path).size / 1e6).toFixed(1)} MB, audio ${(v.bytes / 1e6).toFixed(0)} MB not copied`
 })
 
-const parts = (id, path, cuts = '') => `/GoldReadAlong/Items/${id}/Parts?path=${encodeURIComponent(path)}&cuts=${cuts}`
+const parts = (id, path, cuts = '') => `/ReadAlongFin/Items/${id}/Parts?path=${encodeURIComponent(path)}&cuts=${cuts}`
 if (slim) await test('parts of an audiobook: complete files with a small index, made of the original bytes', async () => {
-    const name = Object.keys((await json('GET', `/GoldReadAlong/Items/${slim.Id}/Info`, T)).tracks)[0]
+    const name = Object.keys((await json('GET', `/ReadAlongFin/Items/${slim.Id}/Info`, T)).tracks)[0]
     const file = readFileSync(join(DEV, 'fixtures\\happy-prince-m4b\\audio\\The Happy Prince.m4b'))
     const { parts: list, v } = await json('GET', parts(slim.Id, name, '0,600.5,1500'), T)
     const versioned = async v => (await req('HEAD', audio(slim.Id, name, `&a=${list[1].a}&b=${list[1].b}&v=${v}`), T)).status
@@ -154,7 +154,7 @@ await test('parts: same doors as the audio, nonsense is refused, files that cann
         mp3Part: (await req('GET', audio(prince.Id, tracks[0], '&a=0&b=100'), T)).status,
     }
     if (slim) {
-        const name = Object.keys((await json('GET', `/GoldReadAlong/Items/${slim.Id}/Info`, T)).tracks)[0]
+        const name = Object.keys((await json('GET', `/ReadAlongFin/Items/${slim.Id}/Info`, T)).tracks)[0]
         for (const [k, q] of Object.entries({ backwards: '&a=500&b=100', beyond: '&a=0&b=2000000000', half: '&a=5', below: '&a=-1&b=100' })) codes[k] = (await req('GET', audio(slim.Id, name, q), T)).status
     }
     assert(mp3.parts.length === 0, JSON.stringify(mp3))
@@ -166,9 +166,9 @@ await test('parts: same doors as the audio, nonsense is refused, files that cann
 await test('off switch: stock reader at once, no restart; and back on', async () => {
     const cfg = await json('GET', `/Plugins/${PLUGIN}/Configuration`, T)
     const seen = async () => ({
-        stub: (await (await fetch(`${base}/web/index.html`)).text()).includes('id="gold-readalong-player"'),
-        listed: (await (await fetch(`${base}/web/config.json`)).json()).plugins.includes('GoldReadAlongPlayer'),
-        api: (await req('GET', `/GoldReadAlong/Items/${prince.Id}/Info`, T)).status,
+        stub: (await (await fetch(`${base}/web/index.html`)).text()).includes('id="readalongfin-player"'),
+        listed: (await (await fetch(`${base}/web/config.json`)).json()).plugins.includes('ReadAlongFinPlayer'),
+        api: (await req('GET', `/ReadAlongFin/Items/${prince.Id}/Info`, T)).status,
     })
     const before = await seen()
     let off, after
@@ -188,10 +188,10 @@ await test('workflow status: administrators only, and the setting cannot be poin
     const cfg = await json('GET', `/Plugins/${PLUGIN}/Configuration`, T)
     const other = (await login(creds.reader2.name, creds.reader2.password)).AccessToken
     const set = f => json('POST', `/Plugins/${PLUGIN}/Configuration`, T, { body: { ...cfg, WorkflowStatus: f } })
-    const get = async t => (await req('GET', '/GoldReadAlong/Status', t)).status
+    const get = async t => (await req('GET', '/ReadAlongFin/Status', t)).status
     try {
         await set(good)
-        const r = await req('GET', '/GoldReadAlong/Status', T), seen = [r.status, await get(other), await get(null)]
+        const r = await req('GET', '/ReadAlongFin/Status', T), seen = [r.status, await get(other), await get(null)]
         assert(r.status === 200 && (await r.json()).books.length === 1, 'admin did not get the status')
         assert(seen[1] === 403 && seen[2] === 401, `other user ${seen[1]}, nobody ${seen[2]}`)
         const refused = []

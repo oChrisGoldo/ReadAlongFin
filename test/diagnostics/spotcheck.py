@@ -7,7 +7,7 @@ from faster_whisper import WhisperModel
 sys.stdout.reconfigure(encoding='utf-8')
 epub, root, n = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 24
 z = zipfile.ZipFile(epub)
-made = json.loads(z.read('META-INF/gold-readalong.json'))
+made = json.loads(z.read('META-INF/readalongfin.json'))
 text, clips = {}, []
 for name in z.namelist():
     if re.search(r'\.x?html?$', name):

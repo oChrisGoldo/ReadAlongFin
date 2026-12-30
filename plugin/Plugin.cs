@@ -9,7 +9,7 @@ using MediaBrowser.Model.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 public class PluginConfiguration : BasePluginConfiguration
 {
@@ -36,8 +36,8 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether a library of books opens with its covers. Jellyfin itself opens it with its folders.</summary>
     public bool BooksFirst { get; set; } = true;
 
-    /// <summary>Gets or sets a value indicating whether "Title_ Subtitle [B0…]" becomes "Title: Subtitle" for audiobooks, in Jellyfin only.</summary>
-    public bool TidyNames { get; set; } = true;
+    /// <summary>Gets or sets a value indicating whether "Title_ Subtitle [B0…]" becomes "Title: Subtitle" for audiobooks, in Jellyfin only. It changes what is in the library, so it has to be asked for.</summary>
+    public bool TidyNames { get; set; }
 
     /// <summary>Gets or sets the status.json of the read-along workflow, shown on the plugin's page. Empty = not shown.</summary>
     public string WorkflowStatus { get; set; } = string.Empty;
@@ -48,23 +48,24 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
         : base(applicationPaths, xmlSerializer)
     {
+        FormerName.MoveFiles(applicationPaths.PluginConfigurationsPath);
         Instance = this;
     }
 
     public static Plugin? Instance { get; private set; }
 
     /// <summary>Gets the folder with everybody's bookmarks and notes: beside the settings, where backups look.</summary>
-    public string MarksFolder => Path.Combine(ApplicationPaths.PluginConfigurationsPath, "GoldTV.ReadAlong", "marks");
+    public string MarksFolder => Path.Combine(ApplicationPaths.PluginConfigurationsPath, "ReadAlongFin", "marks");
 
     /// <summary>Gets the folder with everybody's reading history and goals.</summary>
-    public string HistoryFolder => Path.Combine(ApplicationPaths.PluginConfigurationsPath, "GoldTV.ReadAlong", "history");
+    public string HistoryFolder => Path.Combine(ApplicationPaths.PluginConfigurationsPath, "ReadAlongFin", "history");
 
     /// <summary>Gets the folder with what was found out about recordings. It is Jellyfin's cache: nothing in it is missed when it goes.</summary>
-    public string SilencesFolder => Path.Combine(ApplicationPaths.CachePath, "GoldTV.ReadAlong", "silences");
+    public string SilencesFolder => Path.Combine(ApplicationPaths.CachePath, "ReadAlongFin", "silences");
 
     public override string Name => "ReadAlongFin";
 
-    public override string Description => "Plays read-along EPUBs inside Jellyfin Web, with sentence highlighting.";
+    public override string Description => "Read-along books inside Jellyfin: the text and the audiobook together, with every word marked as it is spoken.";
 
     public override Guid Id => Guid.Parse("b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10");
 
@@ -89,7 +90,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public IEnumerable<PluginPageInfo> GetPages() =>
     [
-        new PluginPageInfo { Name = Name, EmbeddedResourcePath = "GoldTV.ReadAlong.config.html" }
+        new PluginPageInfo { Name = Name, EmbeddedResourcePath = "ReadAlongFin.config.html" }
     ];
 }
 
@@ -97,6 +98,7 @@ public class ServiceRegistrator : IPluginServiceRegistrator
 {
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
         => serviceCollection.AddHostedService<WebInjection>().AddScoped<IEventConsumer<UserDeletedEventArgs>, UserLeft>()
+            .AddSingleton<Places>().AddHostedService<FormerName>()
             .AddSingleton<Shelf>().AddHostedService(s => s.GetRequiredService<Shelf>())
             .AddSingleton<Ratings>().AddHostedService(s => s.GetRequiredService<Ratings>())
             .Configure<MvcOptions>(o => o.Filters.Add<OneCard>());

@@ -47,7 +47,7 @@ export function showFormats(win = globalThis) {
     const ask = a => asking ??= (async () => {
         try {
             asked = Date.now()
-            const user = a.getCurrentUserId(), r = await win.fetch(a.getUrl(`${win.GoldReadAlongConfig.server}/Formats`), { headers: { Authorization: `MediaBrowser Token="${a.accessToken()}"` } })
+            const user = a.getCurrentUserId(), r = await win.fetch(a.getUrl(`${win.ReadAlongFinConfig.server}/Formats`), { headers: { Authorization: `MediaBrowser Token="${a.accessToken()}"` } })
             const o = r.ok ? await r.json() : { books: {} }
             books = new Map(Object.entries(o.books))
             rated = o.rated ? new Map(Object.entries(o.rated)) : null // only for administrators
@@ -86,7 +86,7 @@ export function showFormats(win = globalThis) {
         l.classList.toggle('none', !now)
         s.addEventListener('change', async () => {
             s.disabled = true
-            const a = api(), r = a && await win.fetch(a.getUrl(`${win.GoldReadAlongConfig.server}/Ratings`), { method: 'POST', body: JSON.stringify({ ids: [id], rating: s.value }), headers: { Authorization: `MediaBrowser Token="${a.accessToken()}"`, 'Content-Type': 'application/json' } }).catch(() => null)
+            const a = api(), r = a && await win.fetch(a.getUrl(`${win.ReadAlongFinConfig.server}/Ratings`), { method: 'POST', body: JSON.stringify({ ids: [id], rating: s.value }), headers: { Authorization: `MediaBrowser Token="${a.accessToken()}"`, 'Content-Type': 'application/json' } }).catch(() => null)
             s.disabled = false
             if (!r?.ok) { s.value = now; l.title = 'The server did not accept this'; return }
             for (const x of [id, ...of]) if (x) s.value ? rated.set(x, s.value) : rated.delete(x)

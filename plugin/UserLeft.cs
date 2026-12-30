@@ -2,7 +2,7 @@ using Jellyfin.Data.Events.Users;
 using MediaBrowser.Controller.Events;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>When a user is removed from Jellyfin, their bookmarks, notes and history go too, as their places do.</summary>
 public sealed class UserLeft(ILogger<UserLeft> logger) : IEventConsumer<UserDeletedEventArgs>

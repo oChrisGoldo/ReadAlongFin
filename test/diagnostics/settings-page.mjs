@@ -18,7 +18,7 @@ for (let i = 0; i < 100 && await page.evaluate(() => location.hash.includes('log
     } catch { }
     await sleep(300)
 }
-const listed = async () => (await (await fetch(`${base}/web/config.json`)).json()).plugins.includes('GoldReadAlongPlayer')
+const listed = async () => (await (await fetch(`${base}/web/config.json`)).json()).plugins.includes('ReadAlongFinPlayer')
 const open = async () => { await page.goto(`${base}/web/#/dashboard`); await sleep(1500); await page.goto(`${base}/web/#/configurationpage?name=Gold%20Read-Along`); await page.locator('.graForm button[type=submit]').waitFor({ timeout: 20000 }); await sleep(1500) }
 const toggle = async () => { await page.locator('.graForm label:has(.graEnabled)').click(); await page.locator('.graForm button[type=submit]').click(); await sleep(2000) }
 await open()

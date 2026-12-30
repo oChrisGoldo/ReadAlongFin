@@ -112,7 +112,7 @@ async function test(name, fn) {
         // a hang is a failure with evidence, not a run that never ends
         const note = await Promise.race([fn(), new Promise((_, rej) => { timer = setTimeout(async () => {
             const states = await Promise.all(browser.contexts().flatMap(c => c.pages()).map(p => Promise.race([sleep(4000).then(() => 'page does not answer'), p.evaluate(() => {
-                const r = window.reader?.(), a = r?.engine?.audio, root = document.getElementById('goldReadAlong')?.shadowRoot?.querySelector('.root')
+                const r = window.reader?.(), a = r?.engine?.audio, root = document.getElementById('readAlongFin')?.shadowRoot?.querySelector('.root')
                 return { stage: root?.dataset.stage, status: root?.querySelector('.status')?.textContent, playing: r?.engine?.playing, ready: a?.readyState, net: a?.networkState, t: a?.currentTime, paused: a?.paused }
             }).catch(e => e.message)])))
             rej(new Error(`HUNG for ${TEST_LIMIT / 1000}s; pages: ${JSON.stringify(states)}`))
@@ -379,19 +379,19 @@ for (const { name, tracks } of [...narratedBooks]) {
         const { ctx, page } = await newPage({ user: `u-${Math.random()}`, viewport: { width: 390, height: 844 }, mobile: true })
         await open(page, name)
         const layout = await page.evaluate(() => {
-            const host = document.getElementById('goldReadAlong')
+            const host = document.getElementById('readAlongFin')
             const sr = host.shadowRoot
             const play = sr.querySelector('[data-act=play]').getBoundingClientRect()
             const footer = sr.querySelector('footer').getBoundingClientRect()
             return { play: [play.width, play.height, play.bottom], footerBottom: footer.bottom, vh: innerHeight }
         })
-        const tap = await page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=play]'))
-        await page.locator('#goldReadAlong [data-act=play]').tap()
+        const tap = await page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=play]'))
+        await page.locator('#readAlongFin [data-act=play]').tap()
         await page.waitForFunction(() => !window.reader().engine.audio.paused, null, { timeout: 20000 })
         await sleep(500)
         await shot(page, `${name}-mobile-playing`)
-        const turn = await page.evaluate(() => { const r = document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=nextPage]').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, sx: scrollX, sy: scrollY } })
-        await page.locator('#goldReadAlong [data-act=nextPage]').tap({ timeout: 5000 }).catch(e => { throw new Error(`next-page button not tappable at ${JSON.stringify(turn)}`) })
+        const turn = await page.evaluate(() => { const r = document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=nextPage]').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, sx: scrollX, sy: scrollY } })
+        await page.locator('#readAlongFin [data-act=nextPage]').tap({ timeout: 5000 }).catch(e => { throw new Error(`next-page button not tappable at ${JSON.stringify(turn)}`) })
         await sleep(300)
         await shot(page, `${name}-mobile`)
         await closeCtx(ctx)
@@ -450,7 +450,7 @@ if (synthetic) {
         const user = `u-${Math.random()}`
         const a = await newPage({ user })
         await open(a.page, 'plain-fixture')
-        const ui = await a.page.evaluate(() => ({ footer: document.getElementById('goldReadAlong').shadowRoot.querySelector('footer').hidden, engine: !!window.reader().engine }))
+        const ui = await a.page.evaluate(() => ({ footer: document.getElementById('readAlongFin').shadowRoot.querySelector('footer').hidden, engine: !!window.reader().engine }))
         await a.page.evaluate(() => window.reader().view.goTo('OEBPS/Text/p2.xhtml'))
         await sleep(800)
         const cfi = await a.page.evaluate(() => window.reader().view.lastLocation.cfi)
@@ -504,7 +504,7 @@ if (synthetic) {
     })
 
     const outcome = page => page.evaluate(() => ({ e: window.__lastError, toasts: window.__toasts, stock: window.__stock ?? null, events: window.__events?.map(e => e.name) ?? [],
-        leftover: !!document.getElementById('goldReadAlong'), history: history.state?.goldReadAlong ?? null }))
+        leftover: !!document.getElementById('readAlongFin'), history: history.state?.readAlongFin ?? null }))
     const start = (page, name) => page.evaluate(n => window.openBook(window.__books.find(b => b.Name === n).Id, 2500000), name)
 
     await test('[fixture] our reader fails: the book opens in the stock reader instead, at the same place', async () => {
@@ -528,14 +528,14 @@ if (synthetic) {
         return r.toasts[0]
     })
 
-    for (const [how, act] of [['Back button', p => p.goBack()], ['Close button', p => p.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=close]').click())],
-        ['Use the standard reader', p => p.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=standard]').click())]]) {
+    for (const [how, act] of [['Back button', p => p.goBack()], ['Close button', p => p.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=close]').click())],
+        ['Use the standard reader', p => p.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=standard]').click())]]) {
         await test(`[fixture] slow server: ${how} works while the book is still opening`, async () => {
             const { ctx, page } = await newPage({ user: `u-${Math.random()}` })
             await page.route('**/Download', () => {}) // never answered
             const done = start(page, 'readalong-fixture')
-            await page.waitForFunction(() => document.getElementById('goldReadAlong')?.shadowRoot?.querySelector('.root')?.dataset.stage === 'download', null, { timeout: 8000 })
-            const offered = how !== 'Use the standard reader' || await page.waitForFunction(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=standard]').hidden === false, null, { timeout: 15000 }).then(() => true)
+            await page.waitForFunction(() => document.getElementById('readAlongFin')?.shadowRoot?.querySelector('.root')?.dataset.stage === 'download', null, { timeout: 8000 })
+            const offered = how !== 'Use the standard reader' || await page.waitForFunction(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=standard]').hidden === false, null, { timeout: 15000 }).then(() => true)
             await act(page)
             await done
             await sleep(300)
@@ -550,12 +550,12 @@ if (synthetic) {
     await test('[fixture] missing audio: told once, text stays readable, other chapters still play', async () => {
         const { ctx, page } = await newPage({ user: `u-${Math.random()}` })
         await open(page, 'missing-audio-fixture')
-        const status = () => page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('.status').textContent)
+        const status = () => page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('.status').textContent)
         const notice = await status()
         await page.evaluate(() => window.reader().engine.play())
         await sleep(400)
         const silent = { status: await status(), playing: await page.evaluate(() => window.reader().engine.playing) }
-        await page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act=nextChapter]').click())
+        await page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act=nextChapter]').click())
         await sleep(300)
         await page.evaluate(() => window.reader().engine.play())
         await sleep(1500)
@@ -571,7 +571,7 @@ if (synthetic) {
     })
 
     // ---------- listening features (0.4) ----------
-    const ui = (page, sel, fn = 'e => e.click()') => page.evaluate(([s, f]) => { const e = document.getElementById('goldReadAlong').shadowRoot.querySelector(s); return eval(f)(e) }, [sel, fn])
+    const ui = (page, sel, fn = 'e => e.click()') => page.evaluate(([s, f]) => { const e = document.getElementById('readAlongFin').shadowRoot.querySelector(s); return eval(f)(e) }, [sel, fn])
     const at = page => page.evaluate(() => ({ g: window.reader().engine.position?.global, playing: window.reader().engine.playing, vol: window.reader().engine.audio.volume, rate: window.reader().engine.rate }))
     const go = page => page.waitForFunction(() => !window.reader().engine.audio.paused && window.reader().engine.audio.currentTime > 0, null, { timeout: 15000 })
 
@@ -691,8 +691,8 @@ if (synthetic) {
         await open(page, 'readalong-fixture')
         await page.evaluate(() => window.reader().engine.seekGlobal(30))
         await shot(page, 'phone-footer')
-        const bad = await page.evaluate(() => [...document.getElementById('goldReadAlong').shadowRoot.querySelectorAll('footer button, footer select')].filter(b => b.offsetParent && !b.closest('[hidden]')).map(b => { const r = b.getBoundingClientRect(); return { n: b.getAttribute('aria-label') ?? b.name, l: r.left, r: r.right, b: r.bottom, w: r.width, h: r.height } }).filter(r => r.l < 0 || r.r > innerWidth || r.b > innerHeight || r.w < 34 || r.h < 34))
-        const foot = await page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('footer').getBoundingClientRect().height)
+        const bad = await page.evaluate(() => [...document.getElementById('readAlongFin').shadowRoot.querySelectorAll('footer button, footer select')].filter(b => b.offsetParent && !b.closest('[hidden]')).map(b => { const r = b.getBoundingClientRect(); return { n: b.getAttribute('aria-label') ?? b.name, l: r.left, r: r.right, b: r.bottom, w: r.width, h: r.height } }).filter(r => r.l < 0 || r.r > innerWidth || r.b > innerHeight || r.w < 34 || r.h < 34))
+        const foot = await page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('footer').getBoundingClientRect().height)
         await closeCtx(ctx)
         assert(!bad.length, JSON.stringify(bad)); assert(foot < 180, `footer ${foot}px`)
         return `footer ${Math.round(foot)} px high`

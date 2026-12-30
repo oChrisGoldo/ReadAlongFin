@@ -24,7 +24,7 @@ const proxy = http.createServer((req, res) => {
     const up = http.request({ host: '127.0.0.1', port: UP, path: req.url, method: req.method, headers: req.headers }, r => {
         if (before && (path === '/web/' || path === '/web/index.html')) { // the page as it was, without our stub
             const b = []; r.on('data', d => b.push(d)); r.on('end', () => {
-                const t = Buffer.concat(b).toString('utf8').replace(/<script id="gold-readalong-config">.*?<\/script><script id="gold-readalong-player">[\s\S]*?<\/script>/, '')
+                const t = Buffer.concat(b).toString('utf8').replace(/<script id="readalongfin-config">.*?<\/script><script id="readalongfin-player">[\s\S]*?<\/script>/, '')
                 res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-cache' }); res.end(t) })
         } else { res.writeHead(r.statusCode, r.headers); r.pipe(res) }
     })
@@ -51,7 +51,7 @@ async function openBook(page) {
     await page.goto(`${base}/web/#/details?id=${me.book}&serverId=${me.server}`); await sleep(3500)
     await page.locator('.mainDetailButtons .btnPlay:not(.hide), .mainDetailButtons .btnResume:not(.hide)').first().evaluate(b => b.click())
     for (let i = 0; i < 60; i++) {
-        const r = await page.evaluate(() => { const h = document.getElementById('goldReadAlong'); return { ours: h?.shadowRoot?.querySelector('.loading')?.hidden === true && !h.shadowRoot.querySelector('footer')?.hidden, stock: !!document.getElementById('bookPlayer') } })
+        const r = await page.evaluate(() => { const h = document.getElementById('readAlongFin'); return { ours: h?.shadowRoot?.querySelector('.loading')?.hidden === true && !h.shadowRoot.querySelector('footer')?.hidden, stock: !!document.getElementById('bookPlayer') } })
         if (r.ours) return 'read-along'
         if (r.stock) return 'standard'
         await sleep(300)

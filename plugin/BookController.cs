@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>What every address about a book has in common: who asks, and may they see this book.</summary>
 public abstract partial class BookController(ILibraryManager libraryManager, IUserManager userManager, ILogger logger) : ControllerBase
@@ -61,7 +61,7 @@ public abstract partial class BookController(ILibraryManager libraryManager, IUs
                 return false;
             }
 
-            if (userManager.GetUserById(userId)?.HasPermission(PermissionKind.EnableMediaPlayback) != true)
+            if (!MayListen(userId))
             {
                 denied = StatusCode(StatusCodes.Status403Forbidden);
                 return false;
@@ -74,6 +74,29 @@ public abstract partial class BookController(ILibraryManager libraryManager, IUs
 
         book = item;
         return true;
+    }
+
+    /// <summary>Jellyfin's own switch "Allow media playback". It holds for a voice in a book as it does for a film.</summary>
+    protected bool MayListen(Guid userId) => userManager.GetUserById(userId)?.HasPermission(PermissionKind.EnableMediaPlayback) == true;
+
+    /// <summary>A narration file of a book this user may listen to. `path` is only ever looked up in the book's own list; it is never used as a file path.</summary>
+    protected bool TryGetTrack(Guid itemId, string? path, out BaseItem book, out AudioSource track, out ActionResult denied)
+    {
+        track = null!;
+        if (!TryGetBook(itemId, out book, out var userId, out denied))
+        {
+            return false;
+        }
+
+        if (!MayListen(userId))
+        {
+            denied = StatusCode(StatusCodes.Status403Forbidden);
+            return false;
+        }
+
+        denied = NotFound();
+        track = string.IsNullOrEmpty(path) ? null! : Tracks(book).GetValueOrDefault(path)!;
+        return track is not null;
     }
 
     /// <summary>The narration files of a book: name in the book -> where the bytes are. Null: named, but not to be had.</summary>

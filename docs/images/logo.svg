@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2230"/><stop offset="1" stop-color="#0d1017"/></linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf6e9"/><stop offset="1" stop-color="#e9dfc6"/></linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <!-- a book that wears headphones, with one word lit up -->
+  <g transform="translate(640 292)">
+    <path d="M-214 40v-28a214 214 0 0 1 428 0v28" fill="none" stroke="#dab765" stroke-width="26" stroke-linecap="round"/>
+    <path d="M-6-52C-52-88-112-104-166-104c-12 0-20 8-20 20V104c0 12 9 20 21 19 58-3 113 12 159 45z" fill="url(#page)"/>
+    <path d="M6-52C52-88 112-104 166-104c12 0 20 8 20 20V104c0 12-9 20-21 19-58-3-113 12-159 45z" fill="url(#page)"/>
+    <g fill="none" stroke="#8d8570" stroke-width="9" stroke-linecap="round" opacity=".55">
+      <path d="M-152-58c40 2 78 12 112 30M-152-18c40 2 78 12 112 30M-152 22c40 2 78 12 112 30M-152 62c40 2 78 12 112 30M152-58c-40 2-78 12-112 30M152 22c-40 2-78 12-112 30M152 62c-40 2-78 12-112 30"/>
+      <path d="M152-18c-14 .7-28 2.400-42 5M66 .5c-9 3.400-18 7.300-26 11.500"/>
+    </g>
+    <path d="M108-12c-13 2.500-26 6-38 10" fill="none" stroke="#dab765" stroke-width="24" stroke-linecap="round"/>
+    <rect x="-246" y="22" width="56" height="112" rx="24" fill="#dab765"/>
+    <rect x="190" y="22" width="56" height="112" rx="24" fill="#dab765"/>
+  </g>
+  <text x="640" y="608" text-anchor="middle" font-family="'Segoe UI',system-ui,sans-serif" font-size="92" font-weight="600" fill="#f5f3ec" letter-spacing="-1">ReadAlong<tspan fill="#dab765">Fin</tspan></text>
+</svg>

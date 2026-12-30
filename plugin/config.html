@@ -1,4 +1,4 @@
-<div id="goldReadAlongConfig" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-textarea">
+<div id="readAlongFinConfig" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-textarea">
   <div data-role="content">
     <div class="content-primary">
       <h1>ReadAlongFin</h1>
@@ -19,6 +19,7 @@
         <div class="graRateList" style="max-height:32em;overflow:auto;border:1px solid rgba(128,128,128,.35);border-radius:.3em;padding:0 .8em"></div>
         <p class="fieldDescription">A rating belongs to the book: its EPUB, its audiobook and its read-along get the same one. Jellyfin keeps it, so the limits of an account and the filters of a library use it. It can also be set on the page of a book.</p>
       </div>
+      <div class="graTrouble" hidden style="margin:1.5em 0;padding:.9em 1.1em;border:1px solid #e0a526;border-radius:.3em"></div>
       <h2 style="margin-top:2em">Settings</h2>
       <form class="graForm">
         <div class="checkboxContainer checkboxContainer-withDescription">
@@ -50,18 +51,27 @@
           <textarea is="emby-textarea" id="graRoots" class="emby-textarea" rows="3" style="width:100%"></textarea>
           <div class="fieldDescription">Read-along books stream their narration from the original files in these folders. Nothing outside them is ever served.</div>
         </div>
-        <div class="inputContainer">
-          <label class="inputLabel" for="graStatus">Workflow status file</label>
-          <input is="emby-input" type="text" id="graStatus" />
-          <div class="fieldDescription">The status.json that the read-along workflow writes. It fills the list above.</div>
-        </div>
+        <details style="margin:0 0 1.5em">
+          <summary style="cursor:pointer;padding:.4em 0">Only with the book maker from this project</summary>
+          <div class="inputContainer">
+            <label class="inputLabel" for="graStatus">Status file of the book maker</label>
+            <input is="emby-input" type="text" id="graStatus" />
+            <div class="fieldDescription">The full path of its status.json. This page then lists what it has made, what it is making, and which audiobooks still need an EPUB.</div>
+          </div>
+        </details>
         <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
       </form>
+      <div class="graSaved" hidden>
+        <h2 style="margin-top:2em">What people saved</h2>
+        <p class="graSavedSum"></p>
+        <p class="fieldDescription">Uninstalling the plugin leaves these where they are, so they are there again if it comes back. To leave nothing behind, delete them here first. When a user is removed from Jellyfin, theirs go too. Jellyfin's own progress bars belong to Jellyfin and stay.</p>
+        <button type="button" class="raised emby-button graForget" style="padding:.7em 1.2em;font:inherit;cursor:pointer">Delete them all</button>
+      </div>
     </div>
   </div>
   <script>
     (function () {
-      var id = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10', page = document.querySelector('#goldReadAlongConfig');
+      var id = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10', page = document.querySelector('#readAlongFinConfig');
       var $ = function (s) { return page.querySelector(s); };
       // every book title goes in as text, never as markup
       function el(tag, text, css) { var e = document.createElement(tag); if (text) e.textContent = text; if (css) e.style.cssText = css; return e; }
@@ -106,7 +116,7 @@
       function send(changes) { // [[books, rating], ...], one after the other
         Dashboard.showLoadingMsg();
         return changes.reduce(function (before, c) {
-          return before.then(function () { return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('GoldReadAlong/Ratings'), contentType: 'application/json', data: JSON.stringify({ ids: c[0].map(function (b) { return b.id; }), rating: c[1] }) }); });
+          return before.then(function () { return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('ReadAlongFin/Ratings'), contentType: 'application/json', data: JSON.stringify({ ids: c[0].map(function (b) { return b.id; }), rating: c[1] }) }); });
         }, Promise.resolve()).then(null, function () { Dashboard.alert('Jellyfin did not accept this rating.'); }).then(loadRates).then(function () { Dashboard.hideLoadingMsg(); });
       }
       function drawRates() {
@@ -135,7 +145,7 @@
         list.scrollTop = at;
       }
       function loadRates() {
-        return ApiClient.getJSON(ApiClient.getUrl('GoldReadAlong/Ratings')).then(function (r) {
+        return ApiClient.getJSON(ApiClient.getUrl('ReadAlongFin/Ratings')).then(function (r) {
           rates = r;
           var without = r.books.filter(function (b) { return !b.rating; }).length, used = {}, show = $('.graRateShow'), was = show.value;
           $('.graRateSum').textContent = without ? without + ' of ' + r.books.length + ' books have no age rating.' : 'All ' + r.books.length + ' books have an age rating.';
@@ -165,18 +175,42 @@
       $('.graRateFind').addEventListener('input', drawRates);
       $('.graRateShow').addEventListener('change', drawRates);
 
+      // ---------- what people saved, and what is in the way ----------
+      function many(n, one, more) { return n + ' ' + (n === 1 ? one : more); }
+      function loadSaved() {
+        return ApiClient.getJSON(ApiClient.getUrl('ReadAlongFin/Saved')).then(function (s) {
+          $('.graSavedSum').textContent = many(s.places, 'place in a book', 'places in books') + ', ' + many(s.notes, 'book with bookmarks or notes', 'books with bookmarks or notes') + ', ' + many(s.histories, 'reading history', 'reading histories') + '. You can see how much there is, not what it says.';
+          $('.graForget').disabled = !(s.places + s.notes + s.histories);
+          $('.graSaved').hidden = false;
+        }, function () { $('.graSaved').hidden = true; });
+      }
+      $('.graForget').addEventListener('click', function () {
+        if (!window.confirm('Delete the places, bookmarks, notes and reading history of everybody on this server?\n\nThis cannot be undone.')) return;
+        Dashboard.showLoadingMsg();
+        ApiClient.ajax({ type: 'DELETE', url: ApiClient.getUrl('ReadAlongFin/Saved') }).then(null, function () { Dashboard.alert('Not everything could be deleted. The log of the server says why.'); }).then(loadSaved).then(function () { Dashboard.hideLoadingMsg(); });
+      });
+      function loadTrouble() {
+        return ApiClient.getJSON(ApiClient.getUrl('ReadAlongFin/Setup')).then(function (s) {
+          var box = $('.graTrouble'), says = [];
+          if (!s.fileTransformation) says.push('The plugin "File Transformation" is missing. Without it the reader cannot be put into Jellyfin\'s pages, and books open in the standard reader. Install it from its own repository, then restart Jellyfin.');
+          else if (!s.inPages) says.push('The plugin "File Transformation" is there, but it did not accept the reader. Restart Jellyfin; if this stays, the log of the server says why.');
+          s.missing.forEach(function (f) { says.push('This audiobook folder cannot be opened by the server: ' + f); });
+          box.textContent = ''; says.forEach(function (t) { box.appendChild(el('p', t, 'margin:.3em 0')); }); box.hidden = !says.length;
+        }, function () { $('.graTrouble').hidden = true; });
+      }
+
       page.addEventListener('pageshow', function () {
         Dashboard.showLoadingMsg();
         $('.graBooks').hidden = true;
-        loadRates();
+        loadRates(); loadSaved(); loadTrouble();
         ApiClient.getPluginConfiguration(id).then(function (c) {
           $('.graEnabled').checked = c.Enabled;
           $('.graAudiobooks').checked = c.Audiobooks !== false;
-          $('.graFormatsOn').checked = c.Formats !== false; $('.graOneCard').checked = c.OneCard !== false; $('.graTidyNames').checked = c.TidyNames !== false; $('.graBooksFirst').checked = c.BooksFirst !== false;
+          $('.graFormatsOn').checked = c.Formats !== false; $('.graOneCard').checked = c.OneCard !== false; $('.graTidyNames').checked = c.TidyNames === true; $('.graBooksFirst').checked = c.BooksFirst !== false;
           $('#graRoots').value = (c.AudioRoots || []).join('\n');
           $('#graStatus').value = c.WorkflowStatus || '';
           Dashboard.hideLoadingMsg();
-          if (c.WorkflowStatus) ApiClient.getJSON(ApiClient.getUrl('GoldReadAlong/Status')).then(show, function () { /* not written yet: only the settings are shown */ });
+          if (c.WorkflowStatus) ApiClient.getJSON(ApiClient.getUrl('ReadAlongFin/Status')).then(show, function () { /* not written yet: only the settings are shown */ });
         });
       });
       $('.graForm').addEventListener('submit', function (e) {
@@ -189,7 +223,7 @@
           c.AudioRoots = $('#graRoots').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
           c.WorkflowStatus = $('#graStatus').value.trim();
           return ApiClient.updatePluginConfiguration(id, c);
-        }).then(Dashboard.processPluginConfigurationUpdateResult);
+        }).then(function (r) { Dashboard.processPluginConfigurationUpdateResult(r); return loadTrouble(); });
         return false;
       });
     })();

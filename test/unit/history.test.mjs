@@ -73,7 +73,7 @@ test('a full storage: the time still reaches the server, as one device', async (
 })
 test('damaged storage does no harm', async () => {
     for (const bad of ['{', '5', '{"device":"../x","items":{"a":{"nope":{"all":[1,2]}},"b":5},"finished":[{"item":3}]}', '{"items":{"book":{"2026-12-29":{"all":["x",-1]}}}}']) {
-        const r = server(), st = storage(); st.setItem('gold-readalong:time:srv:user', bad)
+        const r = server(), st = storage(); st.setItem('readalongfin:time:srv:user', bad)
         const a = keep(r, st); a.add('listen', 3); await a.flush(); assert.deepEqual(r.total('book', TODAY), [3, 0], bad)
     }
 })

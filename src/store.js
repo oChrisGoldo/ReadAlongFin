@@ -37,7 +37,7 @@ export function newest(...positions) {
 }
 
 export class LocalStore {
-    constructor(key) { this.key = `gold-readalong:pos:${key}` }
+    constructor(key) { this.key = `readalongfin:pos:${key}` }
     async load() {
         try { return normalizePosition(JSON.parse(localStorage.getItem(this.key))) } catch { return null }
     }
@@ -56,7 +56,7 @@ export class LocalStore {
 const JELLYFINS_OWN = /^(homesection|landing-|chromecastVersion|skip(Forward|Back)Length|enableNextVideoInfoOverlay|tvhome|dashboardTheme)/i
 
 export class JellyfinStore {
-    static CLIENT = 'GoldReadAlong'
+    static CLIENT = 'ReadAlongFin'
     #api
     #prefsId
     #local
@@ -66,7 +66,7 @@ export class JellyfinStore {
     #base = 0      // when the place was saved that this reader started from
     constructor(apiClient, itemId) {
         this.#api = apiClient
-        this.#prefsId = `goldreadalong-${itemId}`
+        this.#prefsId = `readalongfin-${itemId}`
         this.#local = new LocalStore(`${apiClient.serverId?.() ?? 'server'}:${apiClient.getCurrentUserId()}:${itemId}`)
     }
     async #read() {

@@ -35,7 +35,7 @@ async function outcome(page, name, start) {
     try { how = await start() } catch (e) { how = 'could not start: ' + String(e.message).split('\n')[0].slice(0, 120) }
     let r = null
     for (let i = 0; i < 60; i++) {
-        r = await page.evaluate(() => { const h = document.getElementById('goldReadAlong'); return { ours: h?.shadowRoot?.querySelector('.loading')?.hidden === true, controls: h ? !h.shadowRoot?.querySelector('footer')?.hidden : false, stock: !!document.getElementById('bookPlayer') } })
+        r = await page.evaluate(() => { const h = document.getElementById('readAlongFin'); return { ours: h?.shadowRoot?.querySelector('.loading')?.hidden === true, controls: h ? !h.shadowRoot?.querySelector('footer')?.hidden : false, stock: !!document.getElementById('bookPlayer') } })
         if (r.ours || r.stock) break
         await sleep(300)
     }

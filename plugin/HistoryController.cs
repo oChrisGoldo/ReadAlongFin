@@ -7,11 +7,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>Reading history and goals. As with bookmarks, everybody reaches their own and nobody else's.</summary>
 [ApiController]
-[Route("GoldReadAlong")]
+[Route("ReadAlongFin")]
 [Authorize]
 public partial class HistoryController(ILibraryManager libraryManager, IUserManager userManager, ILogger<HistoryController> logger)
     : BookController(libraryManager, userManager, logger)

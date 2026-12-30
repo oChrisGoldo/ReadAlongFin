@@ -27,7 +27,7 @@ let failures = 0
 
 const dump = page => page.evaluate(() => {
     const r = window.reader?.()
-    const root = document.getElementById('goldReadAlong')?.shadowRoot?.querySelector('.root')
+    const root = document.getElementById('readAlongFin')?.shadowRoot?.querySelector('.root')
     const c = r?.view?.renderer?.getContents?.()[0]
     const a = r?.engine?.audio
     return {

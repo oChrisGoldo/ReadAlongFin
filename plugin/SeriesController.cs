@@ -10,11 +10,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>Which book comes next, for the moment when one ends.</summary>
 [ApiController]
-[Route("GoldReadAlong")]
+[Route("ReadAlongFin")]
 [Authorize]
 public partial class SeriesController(ILibraryManager libraryManager, IUserManager userManager, ILogger<SeriesController> logger)
     : BookController(libraryManager, userManager, logger)

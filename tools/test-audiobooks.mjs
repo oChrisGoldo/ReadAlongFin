@@ -1,4 +1,4 @@
-// Gives the ISOLATED test server a library of audiobooks, as Gold TV would get it, and shows what Jellyfin knows about them.
+// Gives the ISOLATED test server a library of audiobooks, as people have it, and shows what Jellyfin knows about them.
 //   node tools/test-audiobooks.mjs setup   small copies of two real audiobooks, one in three parts, one MP3
 //   node tools/test-audiobooks.mjs show
 import { DEV, BOOKS } from '../paths.mjs'
@@ -8,7 +8,7 @@ import { basename, dirname, join } from 'node:path'
 const base = 'http://127.0.0.1:18096', LIB = join(DEV, 'pipeline-test', 'listen')
 const FF = 'C:/Program Files/Jellyfin/Server/ffmpeg.exe'
 const { admin } = JSON.parse(readFileSync(join(DEV, 'jellyfin-test', 'test-credentials.json'), 'utf8'))
-const auth = t => ({ Authorization: `MediaBrowser Client="GoldReadAlongTest", Device="tools", DeviceId="gra-tools", Version="0.5.0"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
+const auth = t => ({ Authorization: `MediaBrowser Client="ReadAlongFinTest", Device="tools", DeviceId="gra-tools", Version="0.5.0"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
 const call = async (m, p, t, b) => { const r = await fetch(base + p, { method: m, headers: auth(t), body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(`${m} ${p} ${r.status} ${await r.text()}`); const s = await r.text(); return s ? JSON.parse(s) : null }
 const me = await call('POST', '/Users/AuthenticateByName', null, { Username: admin.name, Pw: admin.password }), T = me.AccessToken
 const cmd = process.argv[2]

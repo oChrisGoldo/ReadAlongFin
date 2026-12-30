@@ -7,7 +7,7 @@ You can skip all of this if your books already have Media Overlays.
 
 ## What you need
 
-- A PC with Node.js 22 or later. The workflow was written and tested on Windows.
+- A PC with Node.js 22 or later. I run it on Windows and have not tried anything else.
 - An NVIDIA graphics card with about 4.2 GB of free memory. The alignment runs on it: about one minute per hour of audio.
 - `ffprobe`, which comes with Jellyfin.
 - The alignment tool of the [Storyteller](https://storyteller.sh/) project, the npm package `@storyteller-platform/align`. Storyteller's server, website and
@@ -16,7 +16,7 @@ You can skip all of this if your books already have Media Overlays.
 
 ## How it works
 
-1. The workflow looks through the audiobook and ebook folders and pairs what belongs together, by title, author and length.
+1. It looks through the audiobook and ebook folders and pairs what belongs together, by title, author and length.
 2. The alignment tool finds out when each sentence is spoken, and in a second pass when each word is.
 3. The result is checked. With 90% or more of the sentences matched it is published. Otherwise it is held, with the reason in a
    report, and you decide.
@@ -29,8 +29,15 @@ Your originals are only ever read.
 
 ## Setting it up
 
-`tools/install-workflow.ps1` copies the workflow into a folder of its own and can set up a scheduled task for it. It was written
-for one PC and still needs a look before you use it on yours.
+The easy way is Storyteller itself: let it make the read-along, download the EPUB, put it into your Jellyfin library. Done.
+
+What is described here is my own book maker. It uses only Storyteller's alignment tool, runs on the PC with the books, and makes
+small files that stream the narration from your audiobook. It was written for my PC, so expect to look things up. In the folder of
+this project:
+
+    npm ci
+    npm install --no-save @storyteller-platform/align
+    node pipeline/readalong.mjs scan --config config.json
 
 The settings file (`config.json`):
 
@@ -46,16 +53,18 @@ The settings file (`config.json`):
 | `freeCardMB` | graphics memory that has to be free before it starts (4200) |
 | `waitForStreams` | wait while the card converts a video for somebody (on) |
 
-In the plugin's settings, enter the audiobook folder under *Audiobook folders*. Only files in these folders are ever sent.
+The path of a config file goes behind every command: `--config config.json`.
+
+In the plugin's settings, enter the audiobook folder under *Audiobook folders*, as the server sees it. Only files in these folders are ever sent.
 
 ## Commands
 
-    node readalong.mjs scan                    what is ready, made, held or missing
-    node readalong.mjs make --only "title"     make one book now
-    node readalong.mjs accept --only "title"   publish a held book after looking at it
-    node readalong.mjs words --only "title"    add word times to a book made before there were any
-    node readalong.mjs who --only "title"      make the list of its people
-    node readalong.mjs auto                    make what is new; for a scheduled task
+    node pipeline/readalong.mjs scan                    what is ready, made, held or missing
+    node pipeline/readalong.mjs make --only "title"     make one book now
+    node pipeline/readalong.mjs accept --only "title"   publish a held book after looking at it
+    node pipeline/readalong.mjs words --only "title"    add word times to a book made before there were any
+    node pipeline/readalong.mjs who --only "title"      make the list of its people
+    node pipeline/readalong.mjs auto                    make what is new; for a scheduled task
 
 ## When a book is held
 

@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 const base = 'http://127.0.0.1:18096', PLUGIN = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10', rounds = +(process.argv[2] ?? 8)
 const creds = JSON.parse(readFileSync(`${DEV}\\jellyfin-test\\test-credentials.json`, 'utf8'))
-const auth = t => ({ Authorization: `MediaBrowser Client="GoldReadAlongTest", Device="load", DeviceId="gra-load", Version="0.1.0"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
+const auth = t => ({ Authorization: `MediaBrowser Client="ReadAlongFinTest", Device="load", DeviceId="gra-load", Version="0.1.0"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
 const me = await (await fetch(`${base}/Users/AuthenticateByName`, { method: 'POST', headers: auth(), body: JSON.stringify({ Username: creds.admin.name, Pw: creds.admin.password }) })).json()
 const cfg = await (await fetch(`${base}/Plugins/${PLUGIN}/Configuration`, { headers: auth(me.AccessToken) })).json()
 const enable = on => fetch(`${base}/Plugins/${PLUGIN}/Configuration`, { method: 'POST', headers: auth(me.AccessToken), body: JSON.stringify({ ...cfg, Enabled: on }) })

@@ -1,4 +1,4 @@
-// The other media types with Gold Read-Along installed: a film and an audiobook file have to play,
+// The other media types with ReadAlongFin installed: a film and an audiobook file have to play,
 // keep their watch history and resume exactly as without it. ISOLATED test instance only.
 //
 //   node test/e2e/neighbours.mjs
@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 
 const base = 'http://127.0.0.1:18096', PLUGIN = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10'
 const creds = JSON.parse(readFileSync(`${DEV}\\jellyfin-test\\test-credentials.json`, 'utf8'))
-const auth = t => `MediaBrowser Client="GoldReadAlongTest", Device="neighbours", DeviceId="gra-nb", Version="0.2.0"${t ? `, Token="${t}"` : ''}`
+const auth = t => `MediaBrowser Client="ReadAlongFinTest", Device="neighbours", DeviceId="gra-nb", Version="0.2.0"${t ? `, Token="${t}"` : ''}`
 const call = async (method, path, token, body) => {
     const r = await fetch(base + path, { method, headers: { Authorization: auth(token), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${(await r.text()).slice(0, 200)}`)
@@ -60,7 +60,7 @@ async function watch(page, from) {
     const btn = page.locator(sel).first()
     await btn.waitFor({ timeout: 30000 }); await btn.click()
     await page.waitForFunction(() => { const v = document.querySelector('video'); return v && !v.paused && v.currentTime > 1 }, null, { timeout: 40000 })
-    return page.evaluate(() => ({ t: document.querySelector('video').currentTime, ours: !!document.getElementById('goldReadAlong'), bundle: !!window.GoldReadAlong?.openReader }))
+    return page.evaluate(() => ({ t: document.querySelector('video').currentTime, ours: !!document.getElementById('readAlongFin'), bundle: !!window.ReadAlongFin?.openReader }))
 }
 const data = () => call('GET', `/UserItems/${movie.Id}/UserData?userId=${me.User.Id}`, T)
 

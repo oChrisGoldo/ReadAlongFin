@@ -4,11 +4,11 @@ import { DEV } from '../../paths.mjs'
 import { readFileSync } from 'node:fs'
 const base = 'http://127.0.0.1:18096', PLUGIN = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10'
 const { admin } = JSON.parse(readFileSync(DEV + '\\jellyfin-test\\test-credentials.json', 'utf8'))
-const H = t => ({ Authorization: `MediaBrowser Client="GoldReadAlongTest", Device="stale", DeviceId="gra-stale", Version="0.3.0"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
+const H = t => ({ Authorization: `MediaBrowser Client="ReadAlongFinTest", Device="stale", DeviceId="gra-stale", Version="0.3.0"${t ? `, Token="${t}"` : ''}`, 'Content-Type': 'application/json' })
 const T = (await (await fetch(base + '/Users/AuthenticateByName', { method: 'POST', headers: H(), body: JSON.stringify({ Username: admin.name, Pw: admin.password }) })).json()).AccessToken
 const cfg = await (await fetch(`${base}/Plugins/${PLUGIN}/Configuration`, { headers: H(T) })).json()
 const set = on => fetch(`${base}/Plugins/${PLUGIN}/Configuration`, { method: 'POST', headers: H(T), body: JSON.stringify({ ...cfg, Enabled: on }) })
-const has = { 'index.html': 'gold-readalong-player', 'config.json': 'GoldReadAlongPlayer' }
+const has = { 'index.html': 'readalongfin-player', 'config.json': 'ReadAlongFinPlayer' }
 let bad = 0
 try {
     for (const f of Object.keys(has)) {

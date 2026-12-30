@@ -12,7 +12,7 @@ import { textsOf } from '../../pipeline/words.js'
 configure({ useWebWorkers: false })
 const [file, root, python, places = '40'] = process.argv.slice(2), LONG = 12
 const files = new Map((await new ZipReader(new BlobReader(await openAsBlob(file))).getEntries()).map(e => [e.filename, e])), read = p => files.get(p).getData(new TextWriter())
-const map = JSON.parse(await read('META-INF/gold-readalong.json')), all = [], flat = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+const map = JSON.parse(await read('META-INF/readalongfin.json')), all = [], flat = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
 for (const name of [...files.keys()].filter(n => n.startsWith('META-INF/words/'))) {
     const s = unpackWords(await read(name)), page = new DOMParser({ onError() { } }).parseFromString(await read(name.slice(15, -5)), 'application/xhtml+xml'), texts = textsOf(page, id => s.has(id))
     for (const [id, { words }] of s) for (const w of words) all.push({ at: w.at, text: flat(texts.get(id).slice(w.start, w.end)) })

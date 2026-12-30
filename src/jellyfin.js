@@ -19,14 +19,14 @@
 
 import { NowPlaying } from './nowplaying.js'
 
-export const PLAYER_ID = 'goldreadalong'
+export const PLAYER_ID = 'readalongfin'
 const isAudiobook = item => item?.Type === 'AudioBook'
 
 /** @param {{ loadApi: () => Promise<{openReader, openRemote, JellyfinStore}> }} o */
 export function createPlayerClass({ loadApi }) {
-    return class GoldReadAlongPlayer {
+    return class ReadAlongFinPlayer {
         constructor(deps = {}) {
-            this.name = 'Gold TV Read-Along'
+            this.name = 'ReadAlongFin'
             this.type = 'mediaplayer'
             this.id = PLAYER_ID
             this.priority = 0
@@ -45,9 +45,9 @@ export function createPlayerClass({ loadApi }) {
         }
 
         canPlayItem(item) {
-            if (window.localStorage?.getItem('gold-readalong:disabled') === '1') return false
+            if (window.localStorage?.getItem('readalongfin:disabled') === '1') return false
             if (this._bypass && item?.Id === this._bypass) return false // handed to the stock reader
-            const config = globalThis.GoldReadAlongConfig
+            const config = globalThis.ReadAlongFinConfig
             if (isAudiobook(item)) return !!config?.server && config.audiobooks !== false
             const path = item?.Path || ''
             return /\.epub$/i.test(path) || (item?.Container || '').toLowerCase() === 'epub'
@@ -100,7 +100,7 @@ export function createPlayerClass({ loadApi }) {
                     Events?.trigger(this, 'stopped', [{ src: item }])
                     if (e?.closed) return
                     if (!e?.standard) {
-                        console.error('[GoldReadAlong] could not open audiobook', e)
+                        console.error('[ReadAlongFin] could not open audiobook', e)
                         toast?.('The listening screen could not open this audiobook. Using the standard player.')
                     }
                     this._bypass = item.Id
@@ -148,7 +148,7 @@ export function createPlayerClass({ loadApi }) {
         /** Anything that stops our reader from opening ends in Jellyfin's own reader, not in a dead end. */
         async _useStockReader(item, options, reason) {
             const { events: Events, playbackManager, toast } = this.deps
-            if (!reason?.standard) console.error('[GoldReadAlong] could not open book', reason)
+            if (!reason?.standard) console.error('[ReadAlongFin] could not open book', reason)
             Events?.trigger(this, 'stopped', [{ src: item }])
             if (reason?.unreadable || !playbackManager?.play) {
                 toast?.(`Could not open this book: ${reason?.message ?? reason}`)
@@ -182,12 +182,12 @@ export function createPlayerClass({ loadApi }) {
                     .map(name => [name, arg => this._reader?.controls?.[name](arg)])),
             })
             const host = document.createElement('div')
-            host.id = 'goldReadAlong'
+            host.id = 'readAlongFin'
             host.setAttribute('role', 'dialog')
             host.setAttribute('aria-label', item.Name || 'Reader')
             document.body.append(host)
             this._host = host
-            history.pushState({ ...(history.state ?? {}), goldReadAlong: item.Id }, '')
+            history.pushState({ ...(history.state ?? {}), readAlongFin: item.Id }, '')
             window.addEventListener('popstate', this._onPop)
             loading?.hide() // from here on the reader shows its own progress, with a way out
             let left = false
@@ -214,7 +214,7 @@ export function createPlayerClass({ loadApi }) {
                     onProgress: f => this._reportProgress(f),
                 }
                 const reader = await openReader({
-                    host, ...its, cover: image, notes: notesOf(api, globalThis.GoldReadAlongConfig?.server, item.Id),
+                    host, ...its, cover: image, notes: notesOf(api, globalThis.ReadAlongFinConfig?.server, item.Id),
                     onNowPlaying: n => n ? now.update(n) : now.close(),
                     onClose: f => { this.progress = f; if (!left) this._closedByReader() },
                     onLeave: how => this._leave?.(how),
@@ -230,7 +230,7 @@ export function createPlayerClass({ loadApi }) {
 
         /** Ask the server plugin (if it is installed) which narration files it can stream. */
         async _streaming(api, item, headers) {
-            const root = globalThis.GoldReadAlongConfig?.server
+            const root = globalThis.ReadAlongFinConfig?.server
             if (!root) return null
             try {
                 const res = await fetch(api.getUrl(`${root}/Items/${item.Id}/Info`), { headers, signal: AbortSignal.timeout(8000) })
@@ -260,7 +260,7 @@ export function createPlayerClass({ loadApi }) {
         }
 
         _onPop(e) {
-            if (e.state?.goldReadAlong === this.item?.Id) return
+            if (e.state?.readAlongFin === this.item?.Id) return
             if (this._reader) this._reader.close()
             else this._leave?.('closed')
         }
@@ -278,7 +278,7 @@ export function createPlayerClass({ loadApi }) {
 
         /** Take back the history entry that Back would have used. It lands later, and must not close what is opened then. */
         _stepBack() {
-            if (history.state?.goldReadAlong !== this.item?.Id) return
+            if (history.state?.readAlongFin !== this.item?.Id) return
             this._landed = new Promise(r => { window.addEventListener('popstate', r, { once: true }); setTimeout(r, 500) })
             history.back()
         }
@@ -301,7 +301,7 @@ export function createPlayerClass({ loadApi }) {
         async stop() { if (this._reader) await this._reader.close(); else await this._teardown() }
         destroy() { }
         currentItem() { return this.item }
-        currentSrc() { return this.item ? `goldreadalong:${this.item.Id}` : null }
+        currentSrc() { return this.item ? `readalongfin:${this.item.Id}` : null }
         // Of a book Jellyfin saves the place in the text, as a fraction. A time coming in is a seek from the lock
         // screen or a remote control, in milliseconds of the chapter that was shown there.
         currentTime(milliseconds) {

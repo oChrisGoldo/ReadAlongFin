@@ -1,17 +1,17 @@
 {
   "category": "General",
-  "changelog": "Every word is marked as it is spoken, and the page turns when the voice reaches the next one. A page turned by hand stays. Who is who: the people of a book, up to your place. Age ratings for books, with a filter for those that have none. A library of books opens with its covers. The dictionary knows the small words.",
-  "description": "Read-along books inside Jellyfin: the text and the audiobook together, with every word marked as it is spoken.",
+  "changelog": "First public version. Every word is marked as it is spoken and the pages turn with the voice; bookmarks, highlights, notes, search, an offline dictionary, who is who, reading history; a listening screen for audiobooks; age ratings for books.",
+  "description": "Read-along books inside Jellyfin: the text and the audiobook together, with every word marked as it is spoken. Audiobooks without an ebook get a listening screen of their own. Needs the File Transformation plugin.",
   "guid": "b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10",
   "name": "ReadAlongFin",
-  "overview": "Read-along books in Jellyfin Web",
-  "owner": "ReadAlongFin",
-  "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-29T00:00:00.0000000Z",
-  "version": "0.10.1.0",
+  "overview": "Read and listen at the same time, inside Jellyfin",
+  "owner": "oChrisGoldo",
+  "targetAbi": "12.0.0.0",
+  "timestamp": "2026-12-30T00:00:00.0000000Z",
+  "version": "0.11.0.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": [
-    "GoldTV.ReadAlong.dll"
+    "ReadAlongFin.dll"
   ]
 }

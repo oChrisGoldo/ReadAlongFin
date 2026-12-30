@@ -4,7 +4,7 @@
 //   dotnet run --project test/cuts -- <folder or file> [cuts per file] [ffmpeg.exe]
 using System.Diagnostics;
 using System.Globalization;
-using GoldTV.ReadAlong;
+using ReadAlongFin;
 
 // With "quiet" at the end it measures instead how loud the places are at which audiobooks are cut (Pauses.cs).
 var root = args[0];

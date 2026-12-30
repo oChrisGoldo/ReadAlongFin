@@ -1,4 +1,4 @@
-// GOLDENARCHIVES Read-Along reader: foliate-js rendering + Media Overlay narration.
+// ReadAlongFin reader: foliate-js rendering + Media Overlay narration.
 
 import '../vendor/foliate-js/view.js'
 import { EPUB } from '../vendor/foliate-js/epub.js'
@@ -27,7 +27,7 @@ import { TimeKeeper } from './history.js'
 import { createHistoryView } from './historyview.js'
 import { createSpoken } from './spoken.js'
 
-const PREFS_KEY = 'gold-readalong:prefs'
+const PREFS_KEY = 'readalongfin:prefs'
 const DEFAULT_PREFS = {
     theme: 'paper', fontScale: 1, lineHeight: 1.5, margin: 6, flow: 'paginated', columns: 1,
     justify: false, follow: true, highlight: 'all', speed: 1, skipBack: 15, skipFwd: 15, rewind: true,
@@ -114,7 +114,7 @@ export function keepInsidePage(doc) {
  * @param {(msg:string, e?:any)=>void} [o.log]
  */
 export async function openReader(o) {
-    const log = o.log ?? ((...a) => console.debug('[GoldReadAlong]', ...a))
+    const log = o.log ?? ((...a) => console.debug('[ReadAlongFin]', ...a))
     const prefs = loadPrefs()
     const shadow = o.host.shadowRoot ?? o.host.attachShadow({ mode: 'open' })
     const ui = buildChrome(shadow, { title: o.title })

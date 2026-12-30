@@ -1,5 +1,5 @@
 using System.Globalization;
-using GoldTV.ReadAlong;
+using ReadAlongFin;
 
 /// <summary>What the plugin reads about series out of a collection: dotnet run --project test/cuts -- folder series [list from ffprobe]</summary>
 internal static class SeriesReport

@@ -33,7 +33,7 @@ async function epub(title, author, voice, subject) {
     await add('c.xhtml', `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>${title}</title></head><body><p id="a">One line.</p></body></html>`)
     if (voice) {
         await add('c.smil', '<smil xmlns="http://www.w3.org/ns/SMIL" version="3.0"><body><par><text src="c.xhtml#a"/><audio src="audio/a.m4b" clipBegin="0s" clipEnd="2s"/></par></body></smil>')
-        await add('META-INF/gold-readalong.json', JSON.stringify({ v: 1, audio: { 'audio/a.m4b': voice } }))
+        await add('META-INF/readalongfin.json', JSON.stringify({ v: 1, audio: { 'audio/a.m4b': voice } }))
     }
     return Buffer.from(await (await z.close()).arrayBuffer())
 }
@@ -70,7 +70,7 @@ try {
     for (const end = Date.now() + 120000; Date.now() < end; await sleep(1000)) { const r = await all(); if (r.TotalRecordCount === COUNT && r.Items.every(i => i.Type === 'Book' || i.RunTimeTicks) && r.Items.some(i => i.Name === 'Second Wind: A Novel')) break }
     await sleep(1500)
     const items = (await all()).Items, at = re => { const i = items.find(i => re.test(i.Path)); if (!i) throw new Error(`no item ${re} among ${items.map(i => i.Path.slice(dir.length)).join(' | ')}`); return i }
-    const formats = async (t = T) => (await json('GET', '/GoldReadAlong/Formats', t)).books
+    const formats = async (t = T) => (await json('GET', '/ReadAlongFin/Formats', t)).books
     const F = { ra1: at(/Both.*First Light/), au1: at(/Audio.*First Light/), tx1: at(/Text.*first light/), au2: at(/Audio.*Second Wind/), tx2: at(/2\.epub/), au3: at(/Audio.*Third Time/), txOther: at(/Loose.*Third Time/), words: at(/Only Words/), same: at(/Audio.*The Same Name \[/), track: at(/Booktrack/), txSame: at(/Loose.*The Same Name/), raNo: at(/Both.*No Recording/), txNo: at(/Text.*No Recording/) }
 
     await test('all files are in the library', () => { assert(items.length === COUNT, items.map(i => i.Path)); return `${items.length} files` })
@@ -109,10 +109,10 @@ try {
     })
     await test('everybody sees their own: no library, no books; nobody without signing in', async () => {
         const pw = randomBytes(12).toString('base64url'), u = await json('POST', '/Users/New', T, { body: { Name: `gra-shelf-${randomBytes(3).toString('hex')}`, Password: pw } })
-        try { await json('POST', `/Users/${u.Id}/Policy`, T, { body: { ...u.Policy, EnableAllFolders: false, EnabledFolders: [] } }); const t = (await json('POST', '/Users/AuthenticateByName', null, { body: { Username: u.Name, Pw: pw } })).AccessToken; assert(Object.keys(await formats(t)).length === 0); assert((await call('GET', '/GoldReadAlong/Formats')).status === 401) } finally { await call('DELETE', `/Users/${u.Id}`, T) }
+        try { await json('POST', `/Users/${u.Id}/Policy`, T, { body: { ...u.Policy, EnableAllFolders: false, EnabledFolders: [] } }); const t = (await json('POST', '/Users/AuthenticateByName', null, { body: { Username: u.Name, Pw: pw } })).AccessToken; assert(Object.keys(await formats(t)).length === 0); assert((await call('GET', '/ReadAlongFin/Formats')).status === 401) } finally { await call('DELETE', `/Users/${u.Id}`, T) }
     })
     // ---------- age ratings ----------
-    const ratings = (t = T) => json('GET', '/GoldReadAlong/Ratings', t), rate = (i, rating, t = T) => call('POST', '/GoldReadAlong/Ratings', t, { body: { ids: [].concat(i).map(x => x.Id), rating } })
+    const ratings = (t = T) => json('GET', '/ReadAlongFin/Ratings', t), rate = (i, rating, t = T) => call('POST', '/ReadAlongFin/Ratings', t, { body: { ids: [].concat(i).map(x => x.Id), rating } })
     const official = async i => (await json('GET', `/Items/${i.Id}?userId=${U}`, T)).OfficialRating ?? null
     const somebody = async (policy, run) => {
         const pw = randomBytes(12).toString('base64url'), u = await json('POST', '/Users/New', T, { body: { Name: `gra-shelf-${randomBytes(3).toString('hex')}`, Password: pw } })
@@ -121,15 +121,15 @@ try {
     await test('age ratings: what is missing is named, the genre in the file suggests one; only administrators may ask or change', async () => {
         const r = await ratings(), of = i => r.books.find(b => b.title === i.Name && (b.id === i.Id)); assert(r.choices.map(c => c.value).join() === 'G,PG,PG-13,R,NC-17', r.choices)
         assert(r.books.filter(b => shown.some(s => s.Id === b.id)).length === shown.length && r.books.every(b => 'rating' in b), r.books.length); assert(of(F.words).hint === 'PG-13' && of(F.words).rating === '' && of(F.words).author === 'Ben Binder' && !of(F.au3).hint, [of(F.words), of(F.au3)])
-        await somebody({}, async t => { assert((await call('GET', '/GoldReadAlong/Ratings', t)).status === 403 && (await rate(F.au1, 'G', t)).status === 403 && !('rated' in await json('GET', '/GoldReadAlong/Formats', t))) }); assert((await call('GET', '/GoldReadAlong/Ratings')).status === 401)
-        assert((await rate(F.au1, 'Nonsense')).status === 400 && (await call('POST', '/GoldReadAlong/Ratings', T, { body: { ids: [U], rating: 'G' } })).status === 404 && await official(F.au1) === null)
+        await somebody({}, async t => { assert((await call('GET', '/ReadAlongFin/Ratings', t)).status === 403 && (await rate(F.au1, 'G', t)).status === 403 && !('rated' in await json('GET', '/ReadAlongFin/Formats', t))) }); assert((await call('GET', '/ReadAlongFin/Ratings')).status === 401)
+        assert((await rate(F.au1, 'Nonsense')).status === 400 && (await call('POST', '/ReadAlongFin/Ratings', T, { body: { ids: [U], rating: 'G' } })).status === 404 && await official(F.au1) === null)
     })
     await test('a rating belongs to the whole book, and a child\'s account keeps to it at once', async () => {
         assert((await rate(F.au1, 'R')).status === 204); assert((await Promise.all([F.ra1, F.au1, F.tx1].map(official))).join() === 'R,R,R' && await official(F.au2) === null); assert((await rate([F.words, F.au3], 'PG')).status === 204)
         await somebody({ MaxParentalRating: 13 }, async (t, u) => {
             const see = async as => (await json('GET', `/Items?userId=${u.Id}&parentId=${lib}&recursive=true&includeItemTypes=Book,AudioBook`, t, { as })).Items.map(i => i.Id)
             for (const as of [WEB, APP]) { const ids = await see(as); assert(![F.ra1, F.au1, F.tx1].some(i => ids.includes(i.Id)) && ids.includes(F.words.Id) && ids.includes(F.au2.Id), ids) }
-            assert((await call('GET', `/GoldReadAlong/Items/${F.ra1.Id}/Info`, t)).status === 404, 'the narration of a hidden book'); assert(!(F.ra1.Id in await formats(t)))
+            assert((await call('GET', `/ReadAlongFin/Items/${F.ra1.Id}/Info`, t)).status === 404, 'the narration of a hidden book'); assert(!(F.ra1.Id in await formats(t)))
             const me = (await ratings()).accounts.find(a => a.id === u.Id); assert(me.limit === 13 && me.withoutRating && me.sees >= shown.length - 1, me)
         })
         await json('POST', `/Items/${F.au1.Id}/Refresh?metadataRefreshMode=FullRefresh&replaceAllMetadata=true`, T); await sleep(2500); assert(await official(F.au1) === 'R', 'a scan took it away')
@@ -156,7 +156,7 @@ try {
     // ---------- the pages ----------
     browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }), page = await ctx.newPage(), errors = [], asked = []
-    page.on('pageerror', e => errors.push(e.message)); page.on('request', r => { if (/GoldReadAlong\/Formats/.test(r.url())) asked.push(r.url()) })
+    page.on('pageerror', e => errors.push(e.message)); page.on('request', r => { if (/ReadAlongFin\/Formats/.test(r.url())) asked.push(r.url()) })
     const go = async (hash, sel) => { await page.goto(`${base}/web/${hash}`); if (sel) await page.waitForSelector(sel, { timeout: 30000 }) }
     await go('#/login')
     for (const end = Date.now() + 60000; await page.evaluate(() => location.hash.includes('login')).catch(() => true);) {
@@ -203,7 +203,7 @@ try {
         const film = (await json('GET', `/Items?userId=${U}&recursive=true&includeItemTypes=Movie&limit=1`, T)).Items[0]; if (film) { await go(`#/details?id=${film.Id}&serverId=${admin.ServerId}`, `${PAGE} .mainDetailButtons`); await sleep(1200); assert(await page.locator(`${PAGE} .graVersions,${PAGE} .graFormats`).count() === 0, 'on the page of a film') } assert(!errors.length, errors)
     })
     await test('switched off: no symbols, every file has its card again, without a restart', async () => {
-        await config({ OneCard: false }); assert((await all('', { as: WEB })).TotalRecordCount === COUNT, 'one card'); await config({ Formats: false }); assert((await call('GET', '/GoldReadAlong/Formats', T)).status === 404)
+        await config({ OneCard: false }); assert((await all('', { as: WEB })).TotalRecordCount === COUNT, 'one card'); await config({ Formats: false }); assert((await call('GET', '/ReadAlongFin/Formats', T)).status === 404)
         await go('#/home'); await page.reload(); await go(books, `${PAGE} .card[data-type="AudioBook"]`); await sleep(1200); assert(await page.locator('.graFormats').count() === 0); await config({ Formats: true, OneCard: true }); await page.reload(); await page.waitForSelector(`${PAGE} .graFormats`)
     })
 } finally {

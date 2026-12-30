@@ -1,4 +1,4 @@
-// Builds dist/gold-readalong.js (one self-contained IIFE, no runtime requests for code).
+// Builds dist/readalongfin.js (one self-contained IIFE, no runtime requests for code).
 // foliate-js is vendored unmodified; formats we do not ship (PDF, MOBI, FB2, CBZ, TTS,
 // search) are replaced by stubs so the bundle stays small.
 import { build } from 'esbuild'
@@ -54,7 +54,7 @@ const result = await build({
     minify: process.argv.includes('--minify') || !process.argv.includes('--dev'),
     sourcemap: process.argv.includes('--dev') ? 'inline' : false,
     legalComments: 'eof',
-    outfile: join(root, 'dist/gold-readalong.js'),
+    outfile: join(root, 'dist/readalongfin.js'),
     plugins: [stubUnshippedFoliateModules, nativeCreateElementInFoliate],
     metafile: true,
     logLevel: 'info',
@@ -65,12 +65,12 @@ await build({
     entryPoints: [join(root, 'src/player-entry.js')],
     bundle: true, format: 'iife', target: ['chrome105', 'safari16', 'firefox115', 'edge105'],
     minify: !process.argv.includes('--dev'), legalComments: 'none',
-    outfile: join(root, 'dist/gold-readalong-player.js'), logLevel: 'warning',
+    outfile: join(root, 'dist/readalongfin-player.js'), logLevel: 'warning',
 })
-const out = readFileSync(join(root, 'dist/gold-readalong.js'))
+const out = readFileSync(join(root, 'dist/readalongfin.js'))
 const sha = createHash('sha256').update(out).digest('hex')
-writeFileSync(join(root, 'dist/gold-readalong.js.sha256'), `${sha}  gold-readalong.js\n`)
-console.log(`dist/gold-readalong.js ${(out.length / 1024).toFixed(1)} KiB sha256=${sha.slice(0, 16)}…`)
-console.log(`dist/gold-readalong-player.js ${(readFileSync(join(root, 'dist/gold-readalong-player.js')).length / 1024).toFixed(1)} KiB`)
+writeFileSync(join(root, 'dist/readalongfin.js.sha256'), `${sha}  readalongfin.js\n`)
+console.log(`dist/readalongfin.js ${(out.length / 1024).toFixed(1)} KiB sha256=${sha.slice(0, 16)}…`)
+console.log(`dist/readalongfin-player.js ${(readFileSync(join(root, 'dist/readalongfin-player.js')).length / 1024).toFixed(1)} KiB`)
 const inputs = Object.entries(result.metafile.inputs).map(([k, v]) => [k, v.bytes]).sort((a, b) => b[1] - a[1]).slice(0, 8)
 for (const [k, v] of inputs) console.log(`  ${(v / 1024).toFixed(1).padStart(7)} KiB  ${k}`)

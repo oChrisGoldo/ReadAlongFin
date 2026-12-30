@@ -1,0 +1,39 @@
+name: Something is broken
+description: It does not work, or not the way it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      placeholder: I opened a book on my phone, pressed play, and ...
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: ReadAlongFin and Jellyfin version
+      description: Dashboard > Plugins, and the first page of the Dashboard
+      placeholder: 0.11.0 on Jellyfin 12.4.0
+    validations: { required: true }
+  - type: dropdown
+    id: server
+    attributes:
+      label: Where does your Jellyfin run?
+      options: [Docker (official image), Docker (LinuxServer.io), Windows, Debian or Ubuntu package, Another Linux, macOS, NAS or Unraid app, Not sure]
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: What do you read on?
+      placeholder: Jellyfin app on a Pixel 8, or Firefox on Windows
+    validations: { required: true }
+  - type: dropdown
+    id: book
+    attributes:
+      label: What kind of book?
+      options: [Read-along made with Storyteller, Read-along from somewhere else, Plain EPUB, Audiobook without an EPUB, All of them]
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Screenshots, or lines with "ReadAlongFin" from the server log. Please don't attach books or audiobooks.

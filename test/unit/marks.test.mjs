@@ -76,7 +76,7 @@ test('two tabs: what waits in one is not wiped out by the other', async () => {
     const c = book(s, st); assert.deepEqual(c.list.map(m => m.text).sort(), ['a', 'b'])
 })
 test('damaged storage and nonsense from the server do no harm', async () => {
-    const st = storage(); st.setItem('gold-readalong:marks:srv:user:book', '{"marks":[1,{"id":"x"}],"unsent":')
+    const st = storage(); st.setItem('readalongfin:marks:srv:user:book', '{"marks":[1,{"id":"x"}],"unsent":')
     const s = server(); s.list = async () => [null, 5, { id: '../x' }, { id: 'abcdefgh1', kind: 'highlight', spot: null, text: 7 }]
     const b = book(s, st); await b.sync(); assert.equal(b.list.length, 1); assert.equal(b.list[0].text, '')
     assert.equal(checkMark({ id: 'abcdefgh1', kind: 'bookmark', spot: { fraction: 9, cfi: 'javascript:' } }).spot.cfi, undefined)

@@ -37,18 +37,18 @@ async function open(device, book, { user = `u${Math.random()}`, prefs, ctx, from
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error' && !/404|422|503|ERR_/.test(m.text())) errors.push(m.text()) })
     await page.goto(`${base}/dev/harness.html?user=${user}&server=1`)
-    if (prefs) await page.evaluate(p => localStorage.setItem('gold-readalong:prefs', JSON.stringify(p)), prefs)
+    if (prefs) await page.evaluate(p => localStorage.setItem('readalongfin:prefs', JSON.stringify(p)), prefs)
     await page.waitForFunction(() => window.__ready)
-    const $ = sel => page.locator(`#goldReadAlong ${sel}`)
+    const $ = sel => page.locator(`#readAlongFin ${sel}`)
     const p = {
         ctx, page, errors, $,
-        async book(name) { await page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), name); await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('goldReadAlong')?.shadowRoot.querySelector('.loading').hidden) },
+        async book(name) { await page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), name); await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('readAlongFin')?.shadowRoot.querySelector('.loading').hidden) },
         async story(section = 1) { await page.evaluate(async i => { await window.reader().view.renderer.goTo({ index: i, anchor: 0 }) }, section); await sleep(500) },
         run: (fn, a) => page.evaluate(fn, a),
         set: (k, v) => page.evaluate(([k, v]) => window.reader().setPref(k, v), [k, v]).then(() => sleep(350)),
         /** The page as it looks: colors, font, the clear windows of the ruler, the spoken sentence, all in screen pixels. */
         look: () => page.evaluate(() => {
-            const r = window.reader(), now = r.view.renderer.getContents()[0], s = document.getElementById('goldReadAlong').shadowRoot, f = now.doc.defaultView.frameElement.getBoundingClientRect(), win = now.doc.defaultView
+            const r = window.reader(), now = r.view.renderer.getContents()[0], s = document.getElementById('readAlongFin').shadowRoot, f = now.doc.defaultView.frameElement.getBoundingClientRect(), win = now.doc.defaultView
             const para = [...now.doc.querySelectorAll('p')].find(p => p.textContent.trim().length > 40) ?? now.doc.body, el = now.doc.querySelector('.gra-active'), cs = el && win.getComputedStyle(el), ruler = s.querySelector('.ruler'), stage = s.querySelector('.stage').getBoundingClientRect()
             return {
                 theme: s.querySelector('.root').dataset.theme, bg: win.getComputedStyle(now.doc.body).backgroundColor, font: win.getComputedStyle(para).fontFamily, faces: [...now.doc.fonts].filter(x => x.status === 'loaded').map(x => x.family.replace(/"/g, '')),
@@ -70,7 +70,7 @@ async function open(device, book, { user = `u${Math.random()}`, prefs, ctx, from
             return out
         }),
         shot: name => page.screenshot({ path: join(shots, `${name}.png`) }),
-        close: async () => { await $('[data-act=close]').first().click(); await page.waitForFunction(() => !document.getElementById('goldReadAlong')) },
+        close: async () => { await $('[data-act=close]').first().click(); await page.waitForFunction(() => !document.getElementById('readAlongFin')) },
     }
     await p.book(book)
     return p
@@ -93,7 +93,7 @@ await test('fonts: every one arrives, the place stays, the book gets its own bac
 await test('fonts: without the plugin only those of the device are offered', async () => {
     const page = await (await browser.newContext(PHONE)).newPage(); await page.goto(`${BASE}/dev/harness.html?user=x`); await page.waitForFunction(() => window.__ready)
     await page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), RABBIT); await page.waitForFunction(() => window.reader())
-    const o = await page.evaluate(() => { const s = document.getElementById('goldReadAlong').shadowRoot; return { fonts: [...s.querySelectorAll('[name=font] option')].map(x => x.value), history: s.querySelector('[data-act=history]').hidden } })
+    const o = await page.evaluate(() => { const s = document.getElementById('readAlongFin').shadowRoot; return { fonts: [...s.querySelectorAll('[name=font] option')].map(x => x.value), history: s.querySelector('[data-act=history]').hidden } })
     assert(o.fonts.join() === 'book,sans' && o.history, o)
 })
 await test('night by the clock: dark at nine, light in the morning, and a tap changes the theme that is seen', async () => {
@@ -101,7 +101,7 @@ await test('night by the clock: dark at nine, light in the morning, and a tap ch
     let a = await p.look(); assert(a.theme === 'sepia' && a.pressed === 'sepia', a)
     await p.page.clock.fastForward('03:00'); await sleep(500); a = await p.look(); assert(a.theme === 'black' && a.bg === 'rgb(0, 0, 0)' && a.pressed === 'black', a)
     await p.$('header [data-act=settings]').tap(); assert(await p.$('.theme-label').innerText() === 'Theme at night'); await p.$('.themes [data-theme=night]').tap(); await sleep(300); await p.shot('night-settings')
-    const wide = await p.run(() => { const s = document.getElementById('goldReadAlong').shadowRoot.querySelector('.settings'); return s.scrollWidth - s.clientWidth }); assert(wide <= 0, `settings ${wide} px too wide`)
+    const wide = await p.run(() => { const s = document.getElementById('readAlongFin').shadowRoot.querySelector('.settings'); return s.scrollWidth - s.clientWidth }); assert(wide <= 0, `settings ${wide} px too wide`)
     a = await p.look(); const kept = await p.run(() => window.reader().prefs); assert(a.theme === 'night' && kept.theme === 'sepia' && kept.nightTheme === 'night', [a.theme, kept])
     await p.page.clock.fastForward('10:00:00'); await sleep(500); a = await p.look(); assert(a.theme === 'sepia', a.theme)
     await p.$('.settings [name=nightFrom]').fill('06:30'); await sleep(300); assert((await p.look()).theme === 'sepia'); await p.$('.settings [name=nightTo]').fill('08:00'); await sleep(300); assert((await p.look()).theme === 'night', 'new times do nothing')
@@ -178,7 +178,7 @@ await test('louder on a phone that wants a tap for every sound: it plays, and ne
 })
 await test('long pauses: the server is asked once, then they become short; the voice and the highlight stay together', async () => {
     const p = await open(PHONE, PRIDE, { user: 's1' }); await p.run(() => window.reader().seekTo(0)); await p.$('.main [data-act=play]').tap(); await sleep(800); assert(await p.run(() => window.reader().skipper.state) === 'off', 'asked although switched off')
-    await p.run(() => { window.__says = []; const s = document.getElementById('goldReadAlong').shadowRoot.querySelector('.status'); new MutationObserver(() => window.__says.push(s.textContent)).observe(s, { childList: true, characterData: true, subtree: true }) })
+    await p.run(() => { window.__says = []; const s = document.getElementById('readAlongFin').shadowRoot.querySelector('.status'); new MutationObserver(() => window.__says.push(s.textContent)).observe(s, { childList: true, characterData: true, subtree: true }) })
     await p.$('header [data-act=settings]').tap(); await p.$('.settings [name=skipSilence]').tap(); await sleep(300); assert(/pauses of this book: 40%/.test(await p.$('.silence-note').innerText()), await p.$('.silence-note').innerText()); await p.$('.silence-note').scrollIntoViewIfNeeded(); await p.shot('silence')
     await p.page.waitForFunction(() => window.reader().skipper.state === 'ready', null, { timeout: 8000 }); assert(await p.$('.silence-note').isHidden()); await p.$('header [data-act=settings]').tap(); await p.run(() => { window.reader().seekTo(600); window.__says.length = 0 }); await sleep(700)
     const a = await p.run(() => [window.reader().engine.position.global, performance.now(), window.reader().skipper.saved]); await sleep(9000); const b = await p.run(() => [window.reader().engine.position.global, performance.now(), window.reader().skipper.saved]), went = b[0] - a[0], took = (b[1] - a[1]) / 1000, saved = b[2] - a[2]
@@ -191,7 +191,7 @@ const DAY = new Date(), ISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1
 const total = async () => Object.values((await past()).time).flatMap(d => Object.values(d)).flatMap(d => Object.values(d)).reduce((a, v) => [a[0] + v[0], a[1] + v[1]], [0, 0])
 await test('times are real time: at double speed everything takes half as long, and the clock ticks like a clock', async () => {
     const p = await open(PHONE, PRIDE), sec = t => t.replace('-', '').split(':').reduce((a, b) => a * 60 + +b, 0), near = (a, b, d, what) => assert(Math.abs(a - b) <= d, `${what}: ${a}, not ${b}`)
-    const see = async () => { const x = await p.run(() => { const r = window.reader(), s = document.getElementById('goldReadAlong').shadowRoot, q = k => s.querySelector(k), i = r.chapters.findLastIndex(c => c.first <= r.engine.index); return { at: r.engine.position.global, all: r.timeline.duration, now: performance.now(), gone: q('.elapsed').textContent, left: q('.remaining').textContent, bar: +q('.scrub input').value, line: q('.time-left').textContent, pill: q('[data-act=undo]').hidden ? null : q('[data-act=undo]').textContent, first: q('.toc-list a small')?.textContent, notes: [...s.querySelectorAll('.marks-list small')].map(e => e.textContent), chapter: r.chapters[i].title } }); return { ...x, gone: sec(x.gone), left: sec(x.left) } }
+    const see = async () => { const x = await p.run(() => { const r = window.reader(), s = document.getElementById('readAlongFin').shadowRoot, q = k => s.querySelector(k), i = r.chapters.findLastIndex(c => c.first <= r.engine.index); return { at: r.engine.position.global, all: r.timeline.duration, now: performance.now(), gone: q('.elapsed').textContent, left: q('.remaining').textContent, bar: +q('.scrub input').value, line: q('.time-left').textContent, pill: q('[data-act=undo]').hidden ? null : q('[data-act=undo]').textContent, first: q('.toc-list a small')?.textContent, notes: [...s.querySelectorAll('.marks-list small')].map(e => e.textContent), chapter: r.chapters[i].title } }); return { ...x, gone: sec(x.gone), left: sec(x.left) } }
     const speed = v => p.$('footer [name=speed]').selectOption(String(v)); await p.run(() => window.reader().seekTo(3000)); await sleep(400)
     let a = await see(); near(a.gone, a.at, 1, 'elapsed at 1'); near(a.left, a.all - a.at, 1, 'left at 1'); await p.run(() => window.reader().marks.add({ kind: 'bookmark', note: '', text: 'x', chapter: 'c', spot: { fraction: 0.1, seconds: 3000 } })); assert(/50:00/.test((await see()).notes[0]), (await see()).notes)
     await speed(2); let b = await see(); near(b.gone, a.at / 2, 1, 'elapsed at 2'); near(b.left, (a.all - a.at) / 2, 1, 'left at 2'); assert(b.bar === a.bar, 'the bar moved'); assert(/25:00/.test(b.notes[0]), b.notes)
@@ -203,7 +203,7 @@ await test('times are real time: at double speed everything takes half as long, 
 })
 for (const [name, base, way, from] of [['wake lock', BASE, 'lock', browser], ['plain http: a picture nobody sees', PLAIN_HTTP, 'video', strict]]) await test(`the screen stays on while it plays (${name})`, async () => {
     const p = await open(PHONE, PRIDE, { base, from }), how = () => p.run(() => window.reader().awake.how), is = async (want, what) => { for (let i = 0; i < 20 && await how() !== want; i++) await sleep(50); assert(await how() === want, `${what}: ${await how()}`) }
-    const film = () => p.run(() => { const s = document.getElementById('goldReadAlong').shadowRoot, all = [...s.querySelectorAll('video')], v = all[0], b = v?.getBoundingClientRect(); return { n: all.length, on: !!v && !v.paused && v.readyState > 1 && v.videoWidth > 0, sound: v?.srcObject.getAudioTracks().length, covers: b && b.width * b.height / (innerWidth * innerHeight), seen: v && getComputedStyle(v).opacity } })
+    const film = () => p.run(() => { const s = document.getElementById('readAlongFin').shadowRoot, all = [...s.querySelectorAll('video')], v = all[0], b = v?.getBoundingClientRect(); return { n: all.length, on: !!v && !v.paused && v.readyState > 1 && v.videoWidth > 0, sound: v?.srcObject.getAudioTracks().length, covers: b && b.width * b.height / (innerWidth * innerHeight), seen: v && getComputedStyle(v).opacity } })
     const play = () => p.$('.main [data-act=play]').tap(); await p.story(4); await is(null, 'not playing yet'); await play(); await is(way, 'playing')
     if (way === 'video') { await sleep(300); const f = await film(); assert(f.n === 1 && f.on && f.sound === 0 && f.covers > 0.95 && f.seen === '0', f); await p.shot('awake') } else assert((await film()).n === 0)
     const w = (await p.words()).filter(w => w.id).at(-3); await p.page.touchscreen.tap(w.x, w.y); await p.page.waitForFunction(() => { const e = window.reader().engine; return e.position.global > 60 && !e.audio.paused && e.audio.readyState > 2 }); await is(way, 'after a tap')
@@ -229,7 +229,7 @@ await test('history on the screen: week, weeks, goal, finished, time per book', 
     await past({ time: { [id]: days }, finished: [{ id: 'abcdefgh1', item: 'other', title: 'Dune <b>', author: 'Frank Herbert', on: ago(0) }, { id: 'abcdefgh2', item: 'older', title: 'Hyperion', author: 'Dan Simmons', on: `${DAY.getFullYear() - 1}-06-01` }], goals: { [DAY.getFullYear()]: 4 } })
     const p = await open(PHONE, RABBIT, { user: 't3' }); await p.$('header [data-act=settings]').tap(); await p.$('[data-act=history]').tap(); await p.$('.columns').first().waitFor(); await sleep(300); await p.shot('history')
     const text = await p.$('.history').innerText(); assert(/This week/i.test(text) && /1\s*of a goal of/.test(text) && text.includes('Dune <b>') && !text.includes('Hyperion') && text.includes(PRIDE), text)
-    assert((await p.$('.column').count()) === 19); const wide = await p.run(() => { const h = document.getElementById('goldReadAlong').shadowRoot.querySelector('.history'); return h.scrollWidth - h.clientWidth }); assert(wide <= 0, `${wide} px too wide`)
+    assert((await p.$('.column').count()) === 19); const wide = await p.run(() => { const h = document.getElementById('readAlongFin').shadowRoot.querySelector('.history'); return h.scrollWidth - h.clientWidth }); assert(wide <= 0, `${wide} px too wide`)
     await p.$('.columns').nth(1).locator('.column').nth(9).tap(); assert(/Week of .*: \d/.test(await p.$('.says').nth(1).innerText()), await p.$('.says').nth(1).innerText())
     await p.$('.year button').first().tap(); assert((await p.$('.history').innerText()).includes('Hyperion')); await p.$('.year button').last().tap(); await p.$('.year button').last().tap(); await p.$('[name=goal]').fill('24'); await p.$('[name=goal]').press('Enter'); await sleep(300)
     assert((await past()).goals[DAY.getFullYear() + 1] === 24, await past()); await p.$('.history').evaluate(e => e.scrollTo(0, 420)); await p.shot('history-goal')
@@ -245,12 +245,12 @@ await test('the end of a book: noticed in the last minute, taken back with one t
     assert((await past()).finished.length === 1, 'not noticed'); await sleep(400); assert(await p.$('.end-card').isHidden(), 'the card covers the last lines'); await p.$('.main [data-act=play]').tap(); await p.$('.end-card').waitFor({ timeout: 3000 }); await p.shot('finished'); const card = await p.$('.end-card').innerText(); assert(/Next in Old Favourites, book 2:/.test(card) && card.includes(PRIDE), card)
     assert((await past()).finished.length === 1); await p.$('[data-act=notFinished]').tap(); await sleep(300); assert(await p.$('.end-card').isHidden()); assert((await past()).finished[0].deleted, 'not taken back'); await p.close()
     await p.book(RABBIT); await p.run(() => window.reader().seekTo(window.reader().timeline.duration - 40)); await p.$('.main [data-act=play]').tap(); await sleep(2500); assert((await past()).finished.every(f => f.deleted), 'it came back'); await p.$('header [data-act=view]').tap(); await p.$('.end-card').waitFor({ timeout: 3000 }); await p.shot('finished-listening')
-    assert(await p.$('[data-act=notFinished]').isHidden(), 'offered to take back what is not there'); await p.$('.end-card .go').tap(); await p.page.waitForFunction(n => document.getElementById('goldReadAlong')?.shadowRoot.querySelector('.title')?.textContent === n && window.reader()?.view?.lastLocation, PRIDE); assert(await p.page.evaluate(() => document.querySelectorAll('#goldReadAlong').length) === 1); assert(!p.errors.length, p.errors)
+    assert(await p.$('[data-act=notFinished]').isHidden(), 'offered to take back what is not there'); await p.$('.end-card .go').tap(); await p.page.waitForFunction(n => document.getElementById('readAlongFin')?.shadowRoot.querySelector('.title')?.textContent === n && window.reader()?.view?.lastLocation, PRIDE); assert(await p.page.evaluate(() => document.querySelectorAll('#readAlongFin').length) === 1); assert(!p.errors.length, p.errors)
 })
 await test('the last page of a book without a voice: finished after a while, not at a glance', async () => {
     const p = await open(PHONE, PLAIN, { user: 't7', time: '2026-12-29T12:00:00' }); await p.run(() => window.reader().view.goToFraction(0.999)); await sleep(500); await p.page.clock.runFor(8000); await p.run(() => window.reader().view.goToFraction(0.3)); await p.page.clock.runFor(30000); assert(!(await past()).finished.length, 'a glance was enough')
     await p.run(() => window.reader().view.goToFraction(0.999)); await sleep(600); await p.page.clock.runFor(22000); await sleep(400); assert((await past()).finished.length === 1, 'not noticed'); assert(/in your reading history/.test(await p.$('.end-card').innerText())); await p.$('[data-act=endClose]').tap(); assert(await p.$('.end-card').isHidden()); await p.close()
-    await past({}); await p.page.evaluate(() => localStorage.removeItem('gold-readalong:time:dev:t7')); await p.book(PLAIN); await p.page.clock.runFor(30000); await sleep(300); assert(!(await past()).finished.length, 'opened at the end, nothing done, and finished')
+    await past({}); await p.page.evaluate(() => localStorage.removeItem('readalongfin:time:dev:t7')); await p.book(PLAIN); await p.page.clock.runFor(30000); await sleep(300); assert(!(await past()).finished.length, 'opened at the end, nothing done, and finished')
     await p.run(() => window.reader().view.prev()); await sleep(600); await p.run(() => window.reader().view.next()); await sleep(600); await p.page.clock.runFor(22000); await sleep(400); assert((await past()).finished.length === 1, 'the first page turned was the last one: not noticed')
 })
 await test('switched off and deleted: nothing is kept, here or there', async () => {

@@ -33,11 +33,11 @@ async function open(device, book, { user = `u${Math.random()}`, prefs, ctx } = {
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error' && !/404|503|ERR_/.test(m.text())) errors.push(m.text()) })
     await page.goto(`${BASE}/dev/harness.html?user=${user}&server=1`)
-    if (prefs) await page.evaluate(p => localStorage.setItem('gold-readalong:prefs', JSON.stringify(p)), prefs)
+    if (prefs) await page.evaluate(p => localStorage.setItem('readalongfin:prefs', JSON.stringify(p)), prefs)
     await page.waitForFunction(() => window.__ready)
     await page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), book)
-    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('goldReadAlong').shadowRoot.querySelector('.loading').hidden)
-    const cdp = await ctx.newCDPSession(page), $ = sel => page.locator(`#goldReadAlong ${sel}`)
+    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('readAlongFin').shadowRoot.querySelector('.loading').hidden)
+    const cdp = await ctx.newCDPSession(page), $ = sel => page.locator(`#readAlongFin ${sel}`)
     const p = {
         ctx, page, errors, $,
         /** The start of the story, not the title page. */
@@ -62,7 +62,7 @@ async function open(device, book, { user = `u${Math.random()}`, prefs, ctx } = {
             await sleep(350)
         },
         look: () => page.evaluate(() => {
-            const r = window.reader(), now = r.view.renderer.getContents()[0], s = document.getElementById('goldReadAlong').shadowRoot, f = now.doc.defaultView.frameElement.getBoundingClientRect()
+            const r = window.reader(), now = r.view.renderer.getContents()[0], s = document.getElementById('readAlongFin').shadowRoot, f = now.doc.defaultView.frameElement.getBoundingClientRect()
             const boxes = [...now.overlayer.element.children].map(g => ({ fill: g.getAttribute('fill') ?? g.querySelector('[fill]')?.getAttribute('fill'), n: g.querySelectorAll('rect').length, dot: !!g.querySelector('circle') }))
             return { sheet: !s.querySelector('.sheet').hidden, quote: s.querySelector('.sheet .quote p').textContent, meaning: s.querySelector('.meaning').textContent, playing: r.engine?.playing ?? null, index: r.engine?.index ?? null, entry: r.engine?.entry?.fragment, section: now.index,
                 selection: now.doc.getSelection().toString(), boxes, marks: r.marks.list, pill: s.querySelector('[data-act=undo]').hidden ? null : s.querySelector('[data-act=undo]').textContent, ribbon: !s.querySelector('.ribbon').hidden, view: s.querySelector('.root').dataset.view, global: r.engine?.position?.global ?? null, waiting: r.marks.waiting }
@@ -70,14 +70,14 @@ async function open(device, book, { user = `u${Math.random()}`, prefs, ctx } = {
         onServer: async () => Object.values(await (await fetch(`${BASE}/dev-api/marks`)).json()).flat(),
         /** Nothing of the listening screen lies on top of something else, or outside of its place. */
         tidy: () => page.evaluate(() => {
-            const s = document.getElementById('goldReadAlong').shadowRoot, box = q => s.querySelector(q).getBoundingClientRect(), all = [['cover', '.listen .cover > *'], ['name', '.listen .name'], ['by', '.listen .by'], ['chapter', '.listen .which'], ['bar', '.scrub input'], ['play', '.main .play'], ['speed', '.controls select'], ['times', '.time-left']].map(([n, q]) => [n, box(q)])
+            const s = document.getElementById('readAlongFin').shadowRoot, box = q => s.querySelector(q).getBoundingClientRect(), all = [['cover', '.listen .cover > *'], ['name', '.listen .name'], ['by', '.listen .by'], ['chapter', '.listen .which'], ['bar', '.scrub input'], ['play', '.main .play'], ['speed', '.controls select'], ['times', '.time-left']].map(([n, q]) => [n, box(q)])
             const wrong = []
             for (const [i, [n, a]] of all.entries()) { if (a.width < 8 || a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) wrong.push(`${n} outside`); for (const [m, b] of all.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) wrong.push(`${n} over ${m}`) }
             return wrong.join(', ')
         }),
         visible: words => page.evaluate(q => { const { range } = window.reader().view.lastLocation; return range.toString().replace(/\s+/g, ' ').includes(q) }, words),
         shot: name => page.screenshot({ path: join(shots, `${name}.png`) }),
-        close: async () => { await $('[data-act=close]').first().click(); await page.waitForFunction(() => !document.getElementById('goldReadAlong')) },
+        close: async () => { await $('[data-act=close]').first().click(); await page.waitForFunction(() => !document.getElementById('readAlongFin')) },
     }
     return p
 }
@@ -216,7 +216,7 @@ await test('no connection: nothing is lost, the reader says so, and it is sent l
 await test('search: results as you type, a tap shows the words and play begins there', async () => {
     const p = await open(PHONE, PRIDE, { user: 'h7' }); await wipe(p)
     await p.$('header [data-act=toc]').tap(); await p.$('[data-tab=search]').tap()
-    await p.$('.search-form input').fill("MR. BINGLEY'S"); await p.page.waitForFunction(() => /places?/.test(document.getElementById('goldReadAlong').shadowRoot.querySelector('.found').textContent)); await p.shot('phone-search')
+    await p.$('.search-form input').fill("MR. BINGLEY'S"); await p.page.waitForFunction(() => /places?/.test(document.getElementById('readAlongFin').shadowRoot.querySelector('.found').textContent)); await p.shot('phone-search')
     const found = await p.$('.found').innerText(), row = p.$('.results button').nth(4), text = await row.innerText()
     await row.tap(); await sleep(1000); const a = await p.look(); await p.shot('phone-found')
     assert(a.boxes.some(b => b.n) && await p.visible(text.replace(/\s+/g, ' ').slice(12, 45)), [text, a.boxes])
@@ -226,7 +226,7 @@ await test('search: results as you type, a tap shows the words and play begins t
 })
 await test('search: nothing found; markup as words', async () => {
     const p = await open(PHONE, RABBIT, { user: 'h8' }); await p.$('header [data-act=toc]').tap(); await p.$('[data-tab=search]').tap()
-    for (const q of ['<b>xyzzy</b>', '.*']) { await p.$('.search-form input').fill(q); await p.$('.search-form input').press('Enter'); await p.page.waitForFunction(() => /Not found/.test(document.getElementById('goldReadAlong').shadowRoot.querySelector('.found').textContent)) }
+    for (const q of ['<b>xyzzy</b>', '.*']) { await p.$('.search-form input').fill(q); await p.$('.search-form input').press('Enter'); await p.page.waitForFunction(() => /Not found/.test(document.getElementById('readAlongFin').shadowRoot.querySelector('.found').textContent)) }
 })
 await test('mouse: selected words get the menu beside them; the right button works; Escape closes only the menu', async () => {
     const p = await open(DESK, RABBIT, { user: 'h9' }); await wipe(p); await p.story()
@@ -251,7 +251,7 @@ await test('listening screen: large controls, chapter bar, the text follows, rem
     const user = 'h11', p = await open(PHONE, PRIDE, { user }); await wipe(p); await p.page.evaluate(() => window.reader().seekTo(3000)); await sleep(500)
     await p.$('header [data-act=view]').tap(); await sleep(300); await p.shot('phone-listen'); assert(!await p.tidy(), await p.tidy())
     for (const [act, least] of [['play', 80], ['back', 60], ['fwd', 60], ['prevChapter', 60], ['nextChapter', 60]]) { const b = await p.$(`.main [data-act=${act}]`).boundingBox(); assert(b.width >= least && b.x >= 0 && b.x + b.width <= 412, [act, b]) }
-    const bar = await p.page.evaluate(() => { const r = window.reader(), s = document.getElementById('goldReadAlong').shadowRoot, i = r.chapters.findLastIndex(c => c.first <= r.engine.index); return { name: s.querySelector('.which').innerText.trim(), title: r.chapters[i].title, left: s.querySelector('.remaining').textContent, value: +s.querySelector('.scrub input').value } })
+    const bar = await p.page.evaluate(() => { const r = window.reader(), s = document.getElementById('readAlongFin').shadowRoot, i = r.chapters.findLastIndex(c => c.first <= r.engine.index); return { name: s.querySelector('.which').innerText.trim(), title: r.chapters[i].title, left: s.querySelector('.remaining').textContent, value: +s.querySelector('.scrub input').value } })
     assert(bar.name === bar.title && /^-\d+:\d\d$/.test(bar.left), bar)
     await p.$('.main [data-act=play]').tap(); await sleep(600); assert((await p.look()).playing)
     await p.$('.main [data-act=nextChapter]').tap(); await sleep(1200)
@@ -260,7 +260,7 @@ await test('listening screen: large controls, chapter bar, the text follows, rem
     await p.$('header [data-act=view]').tap(); await sleep(900); a = await p.look()
     assert(a.view === 'text' && await p.page.evaluate(() => { const r = window.reader(), el = r.view.renderer.getContents()[0].doc.querySelector('.gra-active'); return !!el && r.view.lastLocation.range.intersectsNode(el) }), 'the text is not at the voice')
     await p.$('header [data-act=view]').tap(); await p.$('.main [data-act=play]').tap(); await p.close()
-    await p.page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), PRIDE); await p.page.waitForFunction(() => document.getElementById('goldReadAlong')?.shadowRoot.querySelector('.loading')?.hidden)
+    await p.page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), PRIDE); await p.page.waitForFunction(() => document.getElementById('readAlongFin')?.shadowRoot.querySelector('.loading')?.hidden)
     assert((await p.look()).view === 'listen', 'not remembered'); assert(!p.errors.length, p.errors)
 })
 await test('listening screen in the car: a phone lying down, and a big screen', async () => {

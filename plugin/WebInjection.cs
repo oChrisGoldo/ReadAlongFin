@@ -9,7 +9,7 @@ using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>What File Transformation hands to a callback.</summary>
 public class TransformPayload
@@ -25,8 +25,8 @@ public class TransformPayload
 /// </summary>
 public partial class WebInjection(ILibraryManager library, ILogger<WebInjection> logger) : IHostedService
 {
-    private const string Marker = "gold-readalong-player";
-    private const string PlayerName = "GoldReadAlongPlayer";
+    private const string Marker = "readalongfin-player";
+    private const string PlayerName = "ReadAlongFinPlayer";
     private static readonly Lazy<string> _head = new(BuildHead);
     private static ILibraryManager? _library; // File Transformation calls Index() without an object
 
@@ -43,20 +43,26 @@ public partial class WebInjection(ILibraryManager library, ILogger<WebInjection>
     }
 
     public static string BundleVersion { get; } = Convert.ToHexStringLower(
-        SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ReadResource("gold-readalong.js"))))[..12];
+        SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ReadResource("readalongfin.js"))))[..12];
 
     private static string BuildHead()
     {
-        var stub = ReadResource("gold-readalong-player.js").Trim();
+        var stub = ReadResource("readalongfin-player.js").Trim();
         if (stub.Contains("</script", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("player stub contains </script>");
         }
 
         // relative to /web/, so it also works behind a Jellyfin base URL; what is "@" is filled in per page load
-        var cfg = JsonSerializer.Serialize(new { bundleUrl = $"../GoldReadAlong/Client/gold-readalong.js?v={BundleVersion}", server = "GoldReadAlong", audiobooks = "@", formats = "@", booksFirst = "@" }, Json);
-        return $"<script id=\"gold-readalong-config\">window.GoldReadAlongConfig={cfg}</script><script id=\"{Marker}\">{stub}</script>";
+        var cfg = JsonSerializer.Serialize(new { bundleUrl = $"../ReadAlongFin/Client/readalongfin.js?v={BundleVersion}", server = "ReadAlongFin", audiobooks = "@", formats = "@", booksFirst = "@" }, Json);
+        return $"<script id=\"readalongfin-config\">window.ReadAlongFinConfig={cfg}</script><script id=\"{Marker}\">{stub}</script>";
     }
+
+    /// <summary>Gets the version of File Transformation, null while it was not found.</summary>
+    public static string? Found { get; private set; }
+
+    /// <summary>Gets a value indicating whether it took the reader in.</summary>
+    public static bool Registered { get; private set; }
 
     private static bool Enabled => Plugin.Instance?.Configuration.Enabled ?? false;
 
@@ -125,6 +131,7 @@ public partial class WebInjection(ILibraryManager library, ILogger<WebInjection>
             {
                 if (TryRegister())
                 {
+                    Registered = true;
                     logger.LogInformation("ReadAlongFin {Version}: player registered with File Transformation (reader {Bundle})", typeof(WebInjection).Assembly.GetName().Version, BundleVersion);
                     return;
                 }
@@ -150,6 +157,8 @@ public partial class WebInjection(ILibraryManager library, ILogger<WebInjection>
         {
             return false;
         }
+
+        Found = register.DeclaringType!.Assembly.GetName().Version?.ToString() ?? "?";
 
         // The JObject type must be the one File Transformation itself loaded, so take it from the method.
         var parse = register.GetParameters()[0].ParameterType.GetMethod("Parse", [typeof(string)])

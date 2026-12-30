@@ -2,9 +2,9 @@
 //   GET  /Items/{id}/Download        EPUB bytes, HTTP Range (like PhysicalFile(enableRangeProcessing))
 //   GET  /NoRange/Items/{id}/Download  same file, Range ignored (tests the fallback path)
 //   GET/POST /DisplayPreferences/{id}?userId=&client=   per-user CustomPrefs (in memory)
-//   GET/PUT/DELETE /GoldReadAlong/Items/{id}/Marks[/{mark}], /GoldReadAlong/Define   the plugin's notes (in memory) and three words
-//   GET/PUT/DELETE /GoldReadAlong/History[/Finished/{id}], PUT .../Items/{id}/Time and /Finished   the plugin's history (in memory)
-//   GET  /GoldReadAlong/Client/fonts/{name}.woff2
+//   GET/PUT/DELETE /ReadAlongFin/Items/{id}/Marks[/{mark}], /ReadAlongFin/Define   the plugin's notes (in memory) and three words
+//   GET/PUT/DELETE /ReadAlongFin/History[/Finished/{id}], PUT .../Items/{id}/Time and /Finished   the plugin's history (in memory)
+//   GET  /ReadAlongFin/Client/fonts/{name}.woff2
 //   POST /dev-api/marks {down:true}   the plugin's part stops answering
 //   GET/POST /dev-api/history         what is stored; POST puts it there
 // Auth: requires  Authorization: MediaBrowser Token="dev-token"  like Jellyfin.
@@ -103,25 +103,25 @@ const server = createServer(async (req, res) => {
             res.writeHead(200, { 'Content-Type': 'application/json' })
             return res.end(JSON.stringify(past))
         }
-        const font = /^\/GoldReadAlong\/Client\/fonts\/([a-z0-9-]+\.woff2)$/.exec(url.pathname)
+        const font = /^\/ReadAlongFin\/Client\/fonts\/([a-z0-9-]+\.woff2)$/.exec(url.pathname)
         if (font) {
             const file = join(root, 'plugin/fonts', font[1])
             if (!existsSync(file)) { res.writeHead(404); return res.end() }
             return sendFile(req, res, file, { ranges: false, type: 'font/woff2' })
         }
-        const si = /^\/GoldReadAlong\/Items\/([^/]+)\/Silences$/.exec(url.pathname)
+        const si = /^\/ReadAlongFin\/Items\/([^/]+)\/Silences$/.exec(url.pathname)
         if (si) { // the first question starts the search, the second has the answer: a pause of 2.5 s in every 6 s
             const again = searched.has(si[1]); searched.add(si[1])
             res.writeHead(marksDown ? 422 : 200, { 'Content-Type': 'application/json' })
             return res.end(JSON.stringify(marksDown ? {} : { ready: again, progress: again ? 1 : 0.4, silences: again ? [...Array(400)].map((_, i) => [i * 6 + 2, i * 6 + 4.5]) : [] }))
         }
-        const nx = /^\/GoldReadAlong\/Items\/([^/]+)\/Next$/.exec(url.pathname)
+        const nx = /^\/ReadAlongFin\/Items\/([^/]+)\/Next$/.exec(url.pathname)
         if (nx) { // the rabbit is followed by Pride and Prejudice
             const me = books().find(x => x.Id === nx[1]), next = /Rabbit \(readaloud/.test(me?.Name) && books().find(x => /Pride/.test(x.Name))
             res.writeHead(200, { 'Content-Type': 'application/json' })
             return res.end(JSON.stringify({ series: next ? 'Old Favourites' : null, number: next ? 1 : null, next: next ? { id: next.Id, title: next.Name, number: 2, audio: false } : null }))
         }
-        const hi = /^\/GoldReadAlong\/(?:History(?:\/Finished\/([^/]+))?|Items\/([^/]+)\/(Time|Finished))$/.exec(url.pathname)
+        const hi = /^\/ReadAlongFin\/(?:History(?:\/Finished\/([^/]+))?|Items\/([^/]+)\/(Time|Finished))$/.exec(url.pathname)
         if (hi) {
             if (marksDown) { res.writeHead(503); return res.end() }
             if (!authed(req)) { res.writeHead(401); return res.end('unauthorized') }
@@ -154,7 +154,7 @@ const server = createServer(async (req, res) => {
             }
             return say({ days, books: list, finished: past.finished.filter(f => !f.deleted), goals: past.goals, off: past.off })
         }
-        const mk = /^\/GoldReadAlong\/(?:Items\/([^/]+)\/Marks(?:\/([^/]+))?|Define)$/.exec(url.pathname)
+        const mk = /^\/ReadAlongFin\/(?:Items\/([^/]+)\/Marks(?:\/([^/]+))?|Define)$/.exec(url.pathname)
         if (mk) {
             if (marksDown) { res.writeHead(503); return res.end() }
             if (!authed(req)) { res.writeHead(401); return res.end('unauthorized') }
@@ -192,5 +192,5 @@ const server = createServer(async (req, res) => {
     }
 })
 
-server.listen(port, '127.0.0.1', () => console.log(`gold-readalong dev server http://127.0.0.1:${port}/  books: ${booksDir}`))
+server.listen(port, '127.0.0.1', () => console.log(`readalongfin dev server http://127.0.0.1:${port}/  books: ${booksDir}`))
 export default server

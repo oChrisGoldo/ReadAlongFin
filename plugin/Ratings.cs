@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>
 /// Age ratings of books. Films bring theirs along, books and audiobooks have none, so the limits of a child's account do
@@ -108,7 +108,7 @@ public sealed partial class Ratings(Shelf shelf, ILibraryManager library, ILocal
 }
 
 [ApiController]
-[Route("GoldReadAlong/Ratings")]
+[Route("ReadAlongFin/Ratings")]
 [Authorize(Policy = Policies.RequiresElevation)]
 public class RatingsController(Ratings ratings, Shelf shelf, ILibraryManager libraryManager, IUserManager userManager, ILogger<RatingsController> logger) : BookController(libraryManager, userManager, logger)
 {

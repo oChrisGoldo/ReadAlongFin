@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>
 /// Reads the index of an audiobook file (.m4b, .m4a) and cuts out a stretch of it as a small, complete

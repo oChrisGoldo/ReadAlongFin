@@ -39,12 +39,12 @@ $suites = [ordered]@{
   phone       = 'node test\e2e\phone.mjs'
   plainhttp   = 'node test\e2e\phone.mjs --plain --only "headphones" && node test\e2e\phone.mjs --plain --only "media keys"'
   neighbours  = 'node test\e2e\neighbours.mjs'
-  menu        = 'node test\e2e\menu.mjs'
   waysin      = 'node test\e2e\ways-in.mjs'
   returning   = 'node test\e2e\returning-browser.mjs'
   leftovers   = 'node test\e2e\leftovers.mjs'
   openoften   = 'node test\diagnostics\open-often.mjs 20 admin'
   lifecycle   = 'node test\e2e\lifecycle.mjs'
+  former      = 'node test\e2e\former.mjs'
   soak        = "node test\e2e\soak.mjs --books `"$real`" --rounds 40"
 }
 $wanted = @($Only -split ',' | Where-Object { $_ }); $failed = 0

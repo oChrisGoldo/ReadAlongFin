@@ -6,7 +6,7 @@ import { DEV } from '../paths.mjs'
 import { readFileSync } from 'node:fs'
 const base = 'http://127.0.0.1:18096', PLUGIN = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10'
 const creds = JSON.parse(readFileSync(`${DEV}\\jellyfin-test\\test-credentials.json`, 'utf8'))
-const auth = t => `MediaBrowser Client="GoldReadAlongTest", Device="slim", DeviceId="gra-slim", Version="0.2.0"${t ? `, Token="${t}"` : ''}`
+const auth = t => `MediaBrowser Client="ReadAlongFinTest", Device="slim", DeviceId="gra-slim", Version="0.2.0"${t ? `, Token="${t}"` : ''}`
 const call = async (method, path, token, body) => {
     const r = await fetch(base + path, { method, headers: { Authorization: auth(token), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${(await r.text()).slice(0, 200)}`)

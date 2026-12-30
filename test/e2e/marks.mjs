@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 const base = 'http://127.0.0.1:18096', PLUGIN = 'b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10'
 const creds = JSON.parse(readFileSync(join(DEV, 'jellyfin-test\\test-credentials.json'), 'utf8'))
-const auth = t => ({ Authorization: `MediaBrowser Client="GoldReadAlongTest", Device="marks", DeviceId="gra-marks", Version="0.5.0"${t ? `, Token="${t}"` : ''}` })
+const auth = t => ({ Authorization: `MediaBrowser Client="ReadAlongFinTest", Device="marks", DeviceId="gra-marks", Version="0.5.0"${t ? `, Token="${t}"` : ''}` })
 const req = (method, path, token, body, headers) => fetch(base + path, { method, headers: { ...auth(token), ...body === undefined ? {} : { 'Content-Type': 'application/json' }, ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) })
 const json = async (...a) => { const r = await req(...a); if (!r.ok) throw new Error(`${a[0]} ${a[1]} -> ${r.status}`); const t = await r.text(); return t ? JSON.parse(t) : null }
 let bad = 0, n = 0
@@ -19,9 +19,9 @@ const all = (await json('GET', `/Items?recursive=true&includeItemTypes=Book,Audi
 const book = all.find(i => /Pride and Prejudice\.epub$/.test(i.Path)), audio = all.filter(i => i.Type === 'AudioBook')
 const seen = (await json('GET', `/Items?recursive=true&includeItemTypes=Book,AudioBook&fields=Path&userId=${other.User.Id}`, U)).Items
 const shared = seen.find(i => i.Type === 'Book') ?? book
-const marks = (id, more = '') => `/GoldReadAlong/Items/${id}/Marks${more}`
+const marks = (id, more = '') => `/ReadAlongFin/Items/${id}/Marks${more}`
 const mark = (o = {}) => ({ kind: 'highlight', created: new Date().toISOString(), updated: new Date().toISOString(), color: 'yellow', text: 'It is a truth universally acknowledged', chapter: 'Chapter 1', spot: { fraction: 0.01, seconds: 61.5 }, ...o })
-const FOLDER = join(DEV, 'jellyfin-test\\data\\plugins\\configurations\\GoldTV.ReadAlong\\marks')
+const FOLDER = join(DEV, 'jellyfin-test\\data\\plugins\\configurations\\ReadAlongFin\\marks')
 const fileOf = (user, item) => join(FOLDER, user.replaceAll('-', ''), `${item.replaceAll('-', '')}.json`)
 rmSync(FOLDER, { recursive: true, force: true })
 
@@ -91,7 +91,7 @@ await test('text file: in the order of the book, with chapter, time and note', a
     assert(t.indexOf('truth universally') < t.indexOf('Later on') && t.includes('Bookmark · Chapter 9 · 2:30:00') && t.includes('Note: reread this'), t)
 })
 await test('dictionary: plain, inflected, irregular and unknown words', async () => {
-    const d = async w => (await json('GET', `/GoldReadAlong/Define?word=${encodeURIComponent(w)}`, T)).found
+    const d = async w => (await json('GET', `/ReadAlongFin/Define?word=${encodeURIComponent(w)}`, T)).found
     const run = await d('running'), mice = await d('mice'), went = await d('“Went,”'), own = await d('Bennet’s'), odd = await d('zzyzx')
     assert(run.some(f => f.word === 'run') && mice[0].word === 'mouse' && went.some(f => f.word === 'go'), JSON.stringify([run.map(f => f.word), mice.map(f => f.word), went.map(f => f.word)]))
     assert(odd.length === 0 && Array.isArray(own), 'unknown word')
@@ -100,28 +100,28 @@ await test('dictionary: plain, inflected, irregular and unknown words', async ()
     for (const [w, says] of [['of', /^of: preposition, belonging/], ['Of', /^of:/], ['the', /article/], ['it', /^it: pronoun, the thing/], ['He', /^he: pronoun/], ['in', /^in: preposition/], ["It's", /it is; it has/], ['don’t', /do not/], ["Tom's", /^tom:/], ['were', /^were: verb/], ['whom', /pronoun/], ['would', /auxiliary/]]) { const s = await first(w); assert(says.test(s), `${w} -> ${s}`) }
     for (const w of 'and or but if as at by for from into on onto over than that then these they this those through to under until up upon us was we what when where which while who why will with you your'.split(' ')) assert((await d(w)).length, `${w} is missing`)
     const t = performance.now(); for (const w of ['truth', 'universally', 'acknowledged', 'fortune', 'neighbourhood']) assert((await d(w)).length, `${w} is missing`)
-    assert((await req('GET', '/GoldReadAlong/Define?word=a')).status === 401)
+    assert((await req('GET', '/ReadAlongFin/Define?word=a')).status === 401)
     return `"universally": ${(await d('universally'))[0].senses[0].meanings[0]}; ${((performance.now() - t) / 5).toFixed(0)} ms a word`
 })
 await test('audiobooks: named, streamed in pieces, byte for byte; music and films are not', async () => {
-    const a = audio.find(i => /Extinction Lost\.m4b$/.test(i.Path)), info = await json('GET', `/GoldReadAlong/Items/${a.Id}/Info`, T), name = Object.keys(info.tracks)[0]
+    const a = audio.find(i => /Extinction Lost\.m4b$/.test(i.Path)), info = await json('GET', `/ReadAlongFin/Items/${a.Id}/Info`, T), name = Object.keys(info.tracks)[0]
     assert(info.tracks[name].available && name === 'Nicholas Sansbury Smith - Extinction Lost.m4b', JSON.stringify(info))
-    const { parts, v } = await json('GET', `/GoldReadAlong/Items/${a.Id}/Parts?${new URLSearchParams({ path: name, cuts: '0,977.049,2386.407' })}`, T)
+    const { parts, v } = await json('GET', `/ReadAlongFin/Items/${a.Id}/Parts?${new URLSearchParams({ path: name, cuts: '0,977.049,2386.407' })}`, T)
     assert(parts.length === 3, `${parts.length} parts`)
-    const part = Buffer.from(await (await req('GET', `/GoldReadAlong/Items/${a.Id}/Audio?${new URLSearchParams({ path: name, a: parts[1].a, b: parts[1].b, v })}`, T)).arrayBuffer())
+    const part = Buffer.from(await (await req('GET', `/ReadAlongFin/Items/${a.Id}/Audio?${new URLSearchParams({ path: name, a: parts[1].a, b: parts[1].b, v })}`, T)).arrayBuffer())
     const at = part.indexOf('mdat') + 4, file = readFileSync(a.Path), from = file.indexOf(part.subarray(at, at + 4000))
     assert(from > 0 && part.subarray(at).equals(file.subarray(from, from + part.length - at)), 'not the original sound')
     const film = (await json('GET', `/Items?recursive=true&includeItemTypes=Movie&userId=${admin.User.Id}`, T)).Items[0]
-    assert(!film || (await req('GET', `/GoldReadAlong/Items/${film.Id}/Info`, T)).status === 404, 'a film was answered')
+    assert(!film || (await req('GET', `/ReadAlongFin/Items/${film.Id}/Info`, T)).status === 404, 'a film was answered')
     return `index ${(at / 1024).toFixed(0)} KB`
 })
 await test('an audiobook: a cut inside a long chapter moves into the pause before it, a chapter start does not', async () => {
-    const a = audio.find(i => /Extinction Lost\.m4b$/.test(i.Path)), name = Object.keys((await json('GET', `/GoldReadAlong/Items/${a.Id}/Info`, T)).tracks)[0]
-    const ask = async () => (await json('GET', `/GoldReadAlong/Items/${a.Id}/Parts?${new URLSearchParams({ path: name, cuts: '0,977.049,1700,3000', free: '1700,3000' })}`, T)).parts.map(p => p.from)
+    const a = audio.find(i => /Extinction Lost\.m4b$/.test(i.Path)), name = Object.keys((await json('GET', `/ReadAlongFin/Items/${a.Id}/Info`, T)).tracks)[0]
+    const ask = async () => (await json('GET', `/ReadAlongFin/Items/${a.Id}/Parts?${new URLSearchParams({ path: name, cuts: '0,977.049,1700,3000', free: '1700,3000' })}`, T)).parts.map(p => p.from)
     let p; for (let i = 0; i < 40; i++) { p = await ask(); if (p[2] < 1699.9 && p[3] < 2999.9) break; await new Promise(r => setTimeout(r, 250)) }
     // sound comes in frames of 46 ms (1024 samples at 22,050 a second): a chapter starts with the frame its first sample is in
     assert(p.length === 4 && p[1] <= 977.05 && p[1] > 977.049 - 0.047 && p[2] < 1699.9 && p[2] > 1691.9 && p[3] < 2999.9 && p[3] > 2991.9, p.join())
-    assert((await req('GET', `/GoldReadAlong/Items/${a.Id}/Parts?${new URLSearchParams({ path: name, cuts: '0', free: 'x' })}`, T)).ok) // nonsense there changes nothing
+    assert((await req('GET', `/ReadAlongFin/Items/${a.Id}/Parts?${new URLSearchParams({ path: name, cuts: '0', free: 'x' })}`, T)).ok) // nonsense there changes nothing
     return p.map(x => x.toFixed(2)).join(' ')
 })
 await test('audiobooks can be switched off without a restart; the page is told', async () => {
@@ -129,7 +129,7 @@ await test('audiobooks can be switched off without a restart; the page is told',
     assert(await page() === 'true', `page says ${await page()}`)
     try {
         await json('POST', `/Plugins/${PLUGIN}/Configuration`, T, { ...cfg, Audiobooks: false })
-        assert(await page() === 'false' && (await req('GET', `/GoldReadAlong/Items/${audio[0].Id}/Info`, T)).status === 404 && (await req('GET', `/GoldReadAlong/Items/${book.Id}/Info`, T)).ok)
+        assert(await page() === 'false' && (await req('GET', `/ReadAlongFin/Items/${audio[0].Id}/Info`, T)).status === 404 && (await req('GET', `/ReadAlongFin/Items/${book.Id}/Info`, T)).ok)
     } finally { await json('POST', `/Plugins/${PLUGIN}/Configuration`, T, { ...cfg, Audiobooks: true }) }
 })
 rmSync(FOLDER, { recursive: true, force: true })

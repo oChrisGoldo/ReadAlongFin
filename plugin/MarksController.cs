@@ -7,11 +7,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>Bookmarks, highlights and notes. Everybody reaches their own and nobody else's, administrators included.</summary>
 [ApiController]
-[Route("GoldReadAlong")]
+[Route("ReadAlongFin")]
 [Authorize]
 public partial class MarksController(ILibraryManager libraryManager, IUserManager userManager, ILogger<MarksController> logger)
     : BookController(libraryManager, userManager, logger)
@@ -59,7 +59,7 @@ public partial class MarksController(ILibraryManager libraryManager, IUserManage
             return ex is BadHttpRequestException b ? StatusCode(b.StatusCode) : BadRequest();
         }
 
-        if (mark is null || (string?)(mark["kind"] as JsonValue) is not ("bookmark" or "highlight"))
+        if (mark is null || (mark["kind"] as JsonValue)?.TryGetValue<string>(out var kind) != true || kind is not ("bookmark" or "highlight"))
         {
             return BadRequest();
         }

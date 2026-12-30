@@ -18,14 +18,14 @@ try {
         await page.goto(`http://127.0.0.1:${port}/dev/harness.html?user=u${Math.random()}&server=1`)
         await page.waitForFunction(() => window.__ready)
         await page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), name)
-        await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('goldReadAlong').shadowRoot.querySelector('.loading').hidden)
+        await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('readAlongFin').shadowRoot.querySelector('.loading').hidden)
         const said = []
         for (const part of [0.05, 0.5, 0.8]) {
             await page.evaluate(f => window.reader().view.goToFraction(f), part)
             await page.waitForTimeout(900)
-            await page.locator('#goldReadAlong header [data-act=toc]').click(); await page.locator('#goldReadAlong [data-tab=who]').click()
+            await page.locator('#readAlongFin header [data-act=toc]').click(); await page.locator('#readAlongFin [data-tab=who]').click()
             await page.waitForTimeout(500)
-            said.push(await page.evaluate(() => { const s = document.getElementById('goldReadAlong').shadowRoot, l = s.querySelector('.who-list'); return `${l.querySelectorAll('.person').length} people, first ${l.querySelector('.person b')?.textContent}, wider than the screen: ${[...l.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length}` }))
+            said.push(await page.evaluate(() => { const s = document.getElementById('readAlongFin').shadowRoot, l = s.querySelector('.who-list'); return `${l.querySelectorAll('.person').length} people, first ${l.querySelector('.person b')?.textContent}, wider than the screen: ${[...l.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length}` }))
             if (shots) await page.screenshot({ path: join(shots, `${name.replace(/[^\w ]/g, '')} ${part * 100}.png`) })
             await page.keyboard.press('Escape'); await page.waitForTimeout(400)
         }

@@ -15,8 +15,5 @@ plugin/obj/
 .env*
 *credentials*.json
 
-# of one server only
-tools/goldtv-menu-fix.mjs
-test/e2e/menu.mjs
 # needs another permission on GitHub: added by hand
 .github/workflows/

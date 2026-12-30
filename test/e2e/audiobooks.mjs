@@ -10,7 +10,7 @@ const base = 'http://127.0.0.1:18096', shots = `${DEV}\\logs\\shots-050`; mkdirS
 const { reader2 } = JSON.parse(readFileSync(`${DEV}\\jellyfin-test\\test-credentials.json`, 'utf8'))
 const sleep = ms => new Promise(r => setTimeout(r, ms)), assert = (c, m) => { if (!c) throw new Error(typeof m === 'string' ? m : JSON.stringify(m)) }
 let bad = 0, n = 0
-const auth = t => `MediaBrowser Client="GoldReadAlongTest", Device="audiobooks", DeviceId="gra-ab", Version="0.5.0"${t ? `, Token="${t}"` : ''}`
+const auth = t => `MediaBrowser Client="ReadAlongFinTest", Device="audiobooks", DeviceId="gra-ab", Version="0.5.0"${t ? `, Token="${t}"` : ''}`
 const api = async (method, path, body, token = T) => { const r = await fetch(base + path, { method, headers: { Authorization: auth(token), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw new Error(`${method} ${path} ${r.status}`); const t = await r.text(); return t && t[0] === '{' || t[0] === '[' ? JSON.parse(t) : t }
 let T = null; const me = await api('POST', '/Users/AuthenticateByName', { Username: reader2.name, Pw: reader2.password }), U = me.User.Id; T = me.AccessToken
 const items = (await api('GET', `/Items?recursive=true&includeItemTypes=AudioBook&fields=Path,ParentId&userId=${U}`)).Items
@@ -19,8 +19,8 @@ assert(LOST && PRETTY && MP3 && PARTS.length === 3, 'the audiobooks are not in t
 const state = id => api('GET', `/Users/${U}/Items/${id}`).then(i => i.UserData)
 const forget = async id => {
     await api('DELETE', `/UserPlayedItems/${id}?userId=${U}`); await api('POST', `/UserItems/${id}/UserData?userId=${U}`, { PlaybackPositionTicks: 0, Played: false })
-    await api('POST', `/DisplayPreferences/goldreadalong-${id}?userId=${U}&client=GoldReadAlong`, { Id: `goldreadalong-${id}`, Client: 'GoldReadAlong', CustomPrefs: {} })
-    for (const m of (await api('GET', `/GoldReadAlong/Items/${id}/Marks`)).marks) await api('DELETE', `/GoldReadAlong/Items/${id}/Marks/${m.id}`)
+    await api('POST', `/DisplayPreferences/readalongfin-${id}?userId=${U}&client=ReadAlongFin`, { Id: `readalongfin-${id}`, Client: 'ReadAlongFin', CustomPrefs: {} })
+    for (const m of (await api('GET', `/ReadAlongFin/Items/${id}/Marks`)).marks) await api('DELETE', `/ReadAlongFin/Items/${id}/Marks/${m.id}`)
 }
 const place = (id, seconds) => api('POST', `/UserItems/${id}/UserData?userId=${U}`, { PlaybackPositionTicks: Math.round(seconds * 1e7), Played: false })
 
@@ -33,7 +33,7 @@ const test = async (name, fn) => {
     await Promise.all(browser.contexts().map(c => c.close().catch(() => {})))
 }
 /** A way to Jellyfin's playbackManager, which is otherwise private. */
-const PEEK = () => { let f; Object.defineProperty(window, 'GoldReadAlongPlayer', { configurable: true, get: () => f, set(make) { f = async () => { const C = await make(); return class extends C { constructor(d) { super(d); window.__pm = d.playbackManager; window.__player = this; window.__toasts = []; const t = d.toast; this.deps = { ...d, toast: (...a) => { window.__toasts.push(a[0]); t?.(...a) } } } } } } }) }
+const PEEK = () => { let f; Object.defineProperty(window, 'ReadAlongFinPlayer', { configurable: true, get: () => f, set(make) { f = async () => { const C = await make(); return class extends C { constructor(d) { super(d); window.__pm = d.playbackManager; window.__player = this; window.__toasts = []; const t = d.toast; this.deps = { ...d, toast: (...a) => { window.__toasts.push(a[0]); t?.(...a) } } } } } } }) }
 const APP = () => {
     delete Navigator.prototype.mediaSession; window.__native = []; const none = () => { }
     window.NativeShell = { updateMediaSession: i => window.__native.push({ what: 'update', ...JSON.parse(JSON.stringify(i)) }), hideMediaSession: () => window.__native.push({ what: 'hide' }), enableFullscreen: none, disableFullscreen: none, openUrl: none, updateVolumeLevel: none, downloadFile: d => window.__native.push({ what: 'download', ...d }), downloadFiles: none, openDownloadManager: none, openClientSettings: none, selectServer: none, getPlugins: () => [],
@@ -45,7 +45,7 @@ async function phone({ viewport = { width: 412, height: 915 }, init, mbit } = {}
     await ctx.addInitScript(PEEK)
     const page = await ctx.newPage(), errors = []
     page.on('pageerror', e => { if (/gold-?readalong/i.test(e.stack)) errors.push(e.message) }); // Jellyfin's home page and KefinTweaks throw some of their own
-    page.on('console', m => { if (/GoldReadAlong/.test(m.text()) && m.type() === 'error') errors.push(m.text()) })
+    page.on('console', m => { if (/ReadAlongFin/.test(m.text()) && m.type() === 'error') errors.push(m.text()) })
     await page.goto(`${base}/web/#/login`)
     for (const end = Date.now() + 60000; !(await page.evaluate(() => !location.hash.includes('login')).catch(() => false));) {
         if (Date.now() > end) throw new Error('web login did not complete')
@@ -56,11 +56,11 @@ async function phone({ viewport = { width: 412, height: 915 }, init, mbit } = {}
         } catch { }
         await sleep(300)
     }
-    const cdp = await ctx.newCDPSession(page), $ = s => page.locator(`#goldReadAlong ${s}`)
+    const cdp = await ctx.newCDPSession(page), $ = s => page.locator(`#readAlongFin ${s}`)
     if (mbit) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: mbit * 125000, uploadThroughput: 250000 }) }
     // read without giving the page the rights of a tap
     const app = async expression => (await cdp.send('Runtime.evaluate', { userGesture: false, returnByValue: true, awaitPromise: true, expression })).result.value
-    const peek = async () => JSON.parse(await app(`(() => { const h = document.getElementById('goldReadAlong'), s = h?.shadowRoot, r = window.__player?._reader, a = s?.querySelector('audio')
+    const peek = async () => JSON.parse(await app(`(() => { const h = document.getElementById('readAlongFin'), s = h?.shadowRoot, r = window.__player?._reader, a = s?.querySelector('audio')
         return JSON.stringify(!s ? { open: false } : { open: true, ready: s.querySelector('.loading')?.hidden, sound: !!a && !a.paused && a.readyState > 2 && a.currentTime > 0, at: r?.engine?.position?.global ?? null, playing: r?.engine?.playing, title: s.querySelector('.name')?.textContent, by: s.querySelector('.by')?.textContent, chapter: s.querySelector('.which')?.innerText.trim(), chapters: r?.chapters.map(c => c.title), view: s.querySelector('.root')?.dataset.view,
             cover: s.querySelector('.cover img')?.naturalWidth ?? 0, status: s.querySelector('.status')?.textContent, pill: s.querySelector('[data-act=undo]')?.hidden ? null : s.querySelector('[data-act=undo]')?.textContent, src: a?.currentSrc.replace(/ApiKey=[^&]+/, ''), marks: r?.marks.list }) })()`))
     const until = async (what, ok, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) { const s = await peek(); if (ok(s)) return s } throw new Error(`${what}: ${JSON.stringify(await peek())}`) }
@@ -122,14 +122,14 @@ await test('three files in a row: the next begins by itself, without a tap; clos
     await p.close(); await sleep(2500); assert(!(await p.peek()).open, 'the third came although closed'); assert(!p.errors.length, p.errors)
 })
 await test('the end of a book in a series: the next one is offered, one tap plays it, and Jellyfin has the first as played', async () => {
-    assert(FIRST && SECOND, 'node tools/test-audiobooks.mjs setup'); for (const x of [FIRST, SECOND]) await forget(x.Id); await api('DELETE', '/GoldReadAlong/History'); const p = await phone(); await p.details(FIRST.Id); await p.sound(); await p.app('window.__player._reader.seekTo(window.__player.duration() / 1000 - 6); 1')
+    assert(FIRST && SECOND, 'node tools/test-audiobooks.mjs setup'); for (const x of [FIRST, SECOND]) await forget(x.Id); await api('DELETE', '/ReadAlongFin/History'); const p = await phone(); await p.details(FIRST.Id); await p.sound(); await p.app('window.__player._reader.seekTo(window.__player.duration() / 1000 - 6); 1')
     await p.$('.end-card').waitFor({ timeout: 15000 }); await sleep(8000); let s = await p.peek(); assert(s.open && !s.playing, ['closed at the end, or still playing', s]); await p.shot('next-in-series'); const card = await p.$('.end-card').innerText(); assert(/Next in Old Favourites, book 2:/.test(card) && /Old Second/.test(card), card)
     await p.$('.end-card .go').tap(); await p.until('the next book', s => s.title === 'Old Second' && s.sound && s.at < 20, 25000); assert((await state(FIRST.Id)).Played, 'not marked as played'); await p.close(); await sleep(500); assert(!(await p.peek()).open)
-    const h = await api('GET', '/GoldReadAlong/History'); assert(h.finished.length === 1 && h.finished[0].title === 'Old First', h.finished); await api('DELETE', '/GoldReadAlong/History'); assert(!p.errors.length, p.errors)
+    const h = await api('GET', '/ReadAlongFin/History'); assert(h.finished.length === 1 && h.finished[0].title === 'Old First', h.finished); await api('DELETE', '/ReadAlongFin/History'); assert(!p.errors.length, p.errors)
 })
 await test('a queue of your own goes on by itself, whatever the series says', async () => {
     for (const x of [FIRST, MP3]) await forget(x.Id); const p = await phone(); await p.page.goto(`${base}/web/#/details?id=${FIRST.Id}`); await sleep(1500); await p.page.evaluate(ids => { window.__pm.play({ ids, serverId: window.ApiClient.serverId() }) }, [FIRST.Id, MP3.Id]); await p.sound()
-    await p.app('window.__player._reader.seekTo(window.__player.duration() / 1000 - 3); 1'); for (let i = 0; i < 100 && await p.app('window.__player.item.Id') !== MP3.Id; i++) await sleep(200); assert(await p.app('window.__player.item.Id') === MP3.Id, 'the queue stopped'); await p.sound(20000); await p.close(); await api('DELETE', '/GoldReadAlong/History')
+    await p.app('window.__player._reader.seekTo(window.__player.duration() / 1000 - 3); 1'); for (let i = 0; i < 100 && await p.app('window.__player.item.Id') !== MP3.Id; i++) await sleep(200); assert(await p.app('window.__player.item.Id') === MP3.Id, 'the queue stopped'); await p.sound(20000); await p.close(); await api('DELETE', '/ReadAlongFin/History')
 })
 await test('Back closes it, twice in a row as well', async () => {
     const p = await phone(); for (let i = 0; i < 2; i++) { await p.details(LOST.Id); await p.sound(); await p.page.goBack(); await p.until('Back did not close it', s => !s.open, 5000); assert(/details/.test(p.page.url()), p.page.url()) }
@@ -165,14 +165,14 @@ await test('remote control from another device: pause, jump, stop', async () => 
     await api('POST', `/Sessions/${id}/Playing/Stop`); await p.until('stop', s => !s.open || !s.playing)
 })
 await test('the plugin cannot stream it: Jellyfin\'s own player takes over at the same place', async () => {
-    await forget(LOST.Id); await place(LOST.Id, 2000); const p = await phone(); await p.page.route('**/GoldReadAlong/Items/*/Info*', r => r.fulfill({ status: 500 })); await p.details(LOST.Id, '.btnResume, .btnPlay')
-    let s; for (let i = 0; i < 60; i++) { s = await p.app('(() => { const a = document.querySelector("audio.mediaPlayerAudio"), c = window.__pm.getCurrentPlayer(); return { own: c?.name, t: a?.currentTime, paused: a?.paused, toast: window.__toasts, ours: !!document.getElementById("goldReadAlong") } })()'); if (s.own && s.t > 1 && !s.paused) break; await sleep(300) } // the sound begins a moment before Jellyfin names its player
+    await forget(LOST.Id); await place(LOST.Id, 2000); const p = await phone(); await p.page.route('**/ReadAlongFin/Items/*/Info*', r => r.fulfill({ status: 500 })); await p.details(LOST.Id, '.btnResume, .btnPlay')
+    let s; for (let i = 0; i < 60; i++) { s = await p.app('(() => { const a = document.querySelector("audio.mediaPlayerAudio"), c = window.__pm.getCurrentPlayer(); return { own: c?.name, t: a?.currentTime, paused: a?.paused, toast: window.__toasts, ours: !!document.getElementById("readAlongFin") } })()'); if (s.own && s.t > 1 && !s.paused) break; await sleep(300) } // the sound begins a moment before Jellyfin names its player
     assert(!s.ours && /Html Audio/i.test(s.own) && s.t > 1990 && !s.paused, s); assert(s.toast.length === 1, s.toast)
     const u = await state(LOST.Id); assert(u.PlaybackPositionTicks / 1e7 > 1900, u)
 })
 await test('music stays with Jellyfin; audiobooks too when switched off', async () => {
     const p = await phone(); const can = i => p.app(`window.__player.canPlayItem(${JSON.stringify(i)})`)
-    assert(!await can({ Type: 'Audio', MediaType: 'Audio', Path: 'x.mp3' }) && !await can({ Type: 'Movie', MediaType: 'Video', Path: 'x.mkv' }) && await can(LOST)); await p.app('window.GoldReadAlongConfig.audiobooks = false; 1'); assert(!await can(LOST))
+    assert(!await can({ Type: 'Audio', MediaType: 'Audio', Path: 'x.mp3' }) && !await can({ Type: 'Movie', MediaType: 'Video', Path: 'x.mkv' }) && await can(LOST)); await p.app('window.ReadAlongFinConfig.audiobooks = false; 1'); assert(!await can(LOST))
 })
 await test('an audiobook, then a book, then an audiobook: each keeps its own kind of place', async () => {
     const book = (await api('GET', `/Items?recursive=true&includeItemTypes=Book&fields=Path&userId=${U}`)).Items.find(i => /Pride and Prejudice\.epub$/.test(i.Path)); assert(book, 'no book')

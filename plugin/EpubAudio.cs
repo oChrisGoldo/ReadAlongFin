@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>One narration file a read-along book refers to, and where its bytes really are.</summary>
 public sealed record AudioSource(string FilePath, long Offset, long Length, string ContentType, string Kind);
@@ -13,11 +13,12 @@ public sealed record AudioSource(string FilePath, long Offset, long Length, stri
 /// <summary>
 /// Finds the audio behind a read-along EPUB:
 ///  - "epub":    an uncompressed entry inside the EPUB (what Storyteller writes), streamed in place;
-///  - "library": the original audiobook file, named by META-INF/gold-readalong.json in a slim EPUB.
+///  - "library": the original audiobook file, named by META-INF/readalongfin.json in a slim EPUB.
 /// </summary>
 public static class EpubAudio
 {
-    public const string MapEntry = "META-INF/gold-readalong.json";
+    public const string MapEntry = "META-INF/readalongfin.json";
+    private const string MapWas = "META-INF/gold-readalong.json"; // in books made before 0.11
 
     private static readonly Dictionary<string, string> _types = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -26,7 +27,7 @@ public static class EpubAudio
         [".flac"] = "audio/flac", [".wav"] = "audio/wav", [".webm"] = "audio/webm",
     };
 
-    private static readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
 
     public static string? TypeOf(string path) => _types.GetValueOrDefault(Path.GetExtension(path));
 
@@ -92,7 +93,8 @@ public static class EpubAudio
         }
 
         var beside = Path.GetDirectoryName(epubPath)!;
-        foreach (var (root, relative) in audioRoots.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => (r, file.File)).Prepend((beside, Path.GetFileName(file.File))))
+        var named = file.File.Replace('\\', '/'); // written on Windows, read anywhere
+        foreach (var (root, relative) in audioRoots.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => (r, named)).Prepend((beside, Path.GetFileName(named))))
         {
             string full;
             try
@@ -104,7 +106,7 @@ public static class EpubAudio
                 }
 
                 full = Path.GetFullPath(Path.Combine(fullRoot, relative));
-                if (!full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                if (!full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -136,7 +138,7 @@ public static class EpubAudio
         {
             using var fs = Open(epubPath);
             using var zip = new ZipArchive(fs, ZipArchiveMode.Read);
-            var e = zip.GetEntry(MapEntry);
+            var e = zip.GetEntry(MapEntry) ?? zip.GetEntry(MapWas);
             if (e is null || e.Length > 1 << 20)
             {
                 return [];

@@ -1,6 +1,6 @@
 {
   "name": "readalongfin",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Read-along books in Jellyfin: EPUB 3 Media Overlays with every word marked as it is spoken",
   "license": "GPL-3.0-only",
   "private": true,
@@ -9,7 +9,8 @@
     "build": "node build.mjs",
     "test": "node --test test/unit/*.test.mjs",
     "test:e2e": "node test/e2e/run.mjs",
-    "dev": "node dev/server.mjs"
+    "dev": "node dev/server.mjs",
+    "test:systems": "node test/systems/systems.mjs"
   },
   "dependencies": {
     "@zip.js/zip.js": "2.28.2"
@@ -22,5 +23,11 @@
     "webcomponents.js": "0.7.24",
     "wndb-with-exceptions": "3.0.2",
     "wordnet-db": "3.1.14"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oChrisGoldo/ReadAlongFin.git"
+  },
+  "bugs": "https://github.com/oChrisGoldo/ReadAlongFin/issues",
+  "homepage": "https://github.com/oChrisGoldo/ReadAlongFin#readme"
 }

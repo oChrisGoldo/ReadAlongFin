@@ -9,7 +9,7 @@ import { BlobReader, TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter,
 
 configure({ useWebWorkers: false })
 const source = `${DEV}/pipeline-test/library/Oscar Wilde/The Happy Prince M4B/The Happy Prince M4B.epub`
-const MAP = 'META-INF/gold-readalong.json'
+const MAP = 'META-INF/readalongfin.json'
 const LOOP = 6718.904626 // length of one pass of the source recording
 
 async function variant(out, title, { smil = s => s, map }) {

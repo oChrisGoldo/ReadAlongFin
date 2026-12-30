@@ -3,7 +3,7 @@
 // A device sends its own total for a day and a book, never a difference: a message that arrives twice, late or in
 // the wrong order cannot count anything twice. What has not been sent waits on the device.
 
-const PREFIX = 'gold-readalong:time:'
+const PREFIX = 'readalongfin:time:'
 const KEEP_DAYS = 3 // after that a day is over everywhere, and only what was not sent stays here
 const pad = n => String(n).padStart(2, '0')
 

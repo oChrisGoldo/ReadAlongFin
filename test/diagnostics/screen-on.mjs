@@ -19,7 +19,7 @@ for (const host of ['127.0.0.1', 'readalong.test']) {
     await page.goto(`http://${host}:${port}/dev/harness.html?user=u${Math.random()}&server=1`)
     await page.waitForFunction(() => window.__ready)
     await page.evaluate(() => window.openBook(window.__books.find(x => x.Name === 'announced-fixture').Id))
-    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('goldReadAlong').shadowRoot.querySelector('.loading').hidden)
+    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('readAlongFin').shadowRoot.querySelector('.loading').hidden)
     await say('book open', false)
     await page.evaluate(() => window.reader().engine.play()); await say('playing', true)
     await page.evaluate(() => window.reader().engine.pause()); await say('paused', false)

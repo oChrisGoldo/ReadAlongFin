@@ -13,7 +13,7 @@ const books = arg('books', `${DEV}\\books`)
 const credFile = arg('creds', `${DEV}\\jellyfin-test\\test-credentials.json`)
 if (!/^http:\/\/127\.0\.0\.1:18\d\d\d$/.test(base)) throw new Error(`refusing to touch ${base}: only the local test instance is allowed`)
 
-const auth = token => `MediaBrowser Client="GoldReadAlongTest", Device="init", DeviceId="gra-test-init", Version="0.1.0"${token ? `, Token="${token}"` : ''}`
+const auth = token => `MediaBrowser Client="ReadAlongFinTest", Device="init", DeviceId="gra-test-init", Version="0.1.0"${token ? `, Token="${token}"` : ''}`
 async function call(method, path, { token, body } = {}) {
     const res = await fetch(base + path, { method, headers: { Authorization: auth(token), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     if (!res.ok) throw new Error(`${method} ${path} -> ${res.status} ${await res.text()}`)

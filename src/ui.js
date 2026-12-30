@@ -1,5 +1,5 @@
 // Reader chrome (shadow DOM, so Jellyfin and theme CSS cannot leak in or out).
-// Gold TV palette: gold #dab765, ivory #f5f3ec, deep green-black #101210.
+// The colors: gold #dab765, ivory #f5f3ec, deep green-black #101210.
 
 import { MARKERS } from './marks.js'
 import { FONTS, SPOKEN, fontCss, spokenCss, wordCss } from './comfort.js'
@@ -209,7 +209,7 @@ input[type=search] { font-size: 16px; } textarea { font-size: 16px; resize: vert
 .toc a { display: block; padding: 8px 6px; border-radius: 6px; color: inherit; text-decoration: none; }
 .toc a:hover, .toc a[aria-current=true] { background: var(--btn); color: var(--accent); }
 .toc .narr::after { content: " ♪"; color: var(--accent); }
-.row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 10px 0; }
+.row { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px; margin: 10px 0; }
 .row input[type=range], .row input[type=checkbox] { accent-color: var(--accent); }
 .row input[type=checkbox] { justify-self: start; width: 20px; height: 20px; margin: 4px 0; }
 .note-line { margin: -6px 0 10px 118px; font-size: 13px; color: var(--muted); }
@@ -219,7 +219,7 @@ input[type=search] { font-size: 16px; } textarea { font-size: 16px; resize: vert
 .root[data-chrome=dark] :is(.panel, footer, .note-editor) { color-scheme: dark; }
 .row .times { display: flex; align-items: center; gap: 6px; } .row input[type=time] { min-width: 0; } .row input[type=time]::-webkit-calendar-picker-indicator { display: none; }
 .row select { min-width: 0; max-width: 100%; }
-.swatches { display: flex; gap: 6px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .swatches button { width: 40px; padding: 0; }
 .swatches button::before { content: ""; width: 26px; height: 26px; border-radius: 50%; background: var(--c); }
 .swatches button[aria-pressed=true]::before { outline: 3px solid var(--fg); outline-offset: 2px; }
@@ -240,7 +240,7 @@ input[type=search] { font-size: 16px; } textarea { font-size: 16px; resize: vert
 .goal-bar { height: 8px; border-radius: 4px; background: var(--btn); overflow: hidden; margin: 8px 0; } .goal-bar i { display: block; height: 100%; width: calc(var(--w) * 100%); background: var(--accent); border-radius: 4px; }
 .finished { list-style: none; margin: 8px 0; padding: 0; } .finished li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .finished span { display: block; overflow-wrap: anywhere; } .finished small { color: var(--muted); font-size: 12.5px; } .finished svg { width: 18px; height: 18px; }
-.themes { display: flex; gap: 8px; }
+.themes { display: flex; flex-wrap: wrap; gap: 8px; }
 .themes button { width: 44px; height: 44px; border: 2px solid var(--line); border-radius: 50%; }
 .themes button[aria-pressed=true] { border-color: var(--accent); }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; z-index: 6; background: var(--bg); color: var(--muted); }

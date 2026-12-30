@@ -2,11 +2,11 @@
 // folders stay one tap away, and whoever chose another first page in Jellyfin's display settings keeps it.
 // Jellyfin's pages take that choice from this device, so it has to be put there, for whoever is signed in.
 
-const MINE = 'gold-readalong:books-first' // what was put there, so that it can be taken away again
+const MINE = 'readalongfin:books-first' // what was put there, so that it can be taken away again
 
-/** GoldReadAlongConfig.booksFirst: the ids of the libraries, or false when it is switched off. */
+/** ReadAlongFinConfig.booksFirst: the ids of the libraries, or false when it is switched off. */
 export function openWithBooks(win = globalThis) {
-    const libraries = win.GoldReadAlongConfig?.booksFirst
+    const libraries = win.ReadAlongFinConfig?.booksFirst
     if (libraries === undefined) return
     const run = () => {
         try {

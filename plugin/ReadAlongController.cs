@@ -8,17 +8,17 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 [ApiController]
-[Route("GoldReadAlong")]
+[Route("ReadAlongFin")]
 public class ReadAlongController(ILibraryManager libraryManager, IUserManager userManager, IMediaEncoder mediaEncoder, ILogger<ReadAlongController> logger)
     : BookController(libraryManager, userManager, logger)
 {
-    private static readonly Lazy<byte[]> _bundle = new(() => System.Text.Encoding.UTF8.GetBytes(WebInjection.ReadResource("gold-readalong.js")));
+    private static readonly Lazy<byte[]> _bundle = new(() => System.Text.Encoding.UTF8.GetBytes(WebInjection.ReadResource("readalongfin.js")));
 
     /// <summary>The reader itself. It holds no private data, and the login page has to be able to load it.</summary>
-    [HttpGet("Client/gold-readalong.js")]
+    [HttpGet("Client/readalongfin.js")]
     [AllowAnonymous]
     public ActionResult Client([FromQuery] string? v)
     {
@@ -50,16 +50,17 @@ public class ReadAlongController(ILibraryManager libraryManager, IUserManager us
     [Authorize]
     public ActionResult Info([FromRoute] Guid itemId)
     {
-        if (!TryGetBook(itemId, out var book, out _, out var denied))
+        if (!TryGetBook(itemId, out var book, out var userId, out var denied))
         {
             return denied;
         }
 
+        var may = MayListen(userId);
         Response.Headers.CacheControl = "no-store";
         return new JsonResult(new
         {
             version = typeof(ReadAlongController).Assembly.GetName().Version?.ToString(),
-            tracks = Tracks(book).ToDictionary(t => t.Key, t => new { available = t.Value is not null, bytes = t.Value?.Length ?? 0, kind = t.Value?.Kind }),
+            tracks = Tracks(book).ToDictionary(t => t.Key, t => new { available = may && t.Value is not null, bytes = t.Value?.Length ?? 0, kind = t.Value?.Kind }),
         });
     }
 
@@ -72,14 +73,9 @@ public class ReadAlongController(ILibraryManager libraryManager, IUserManager us
     [Authorize]
     public ActionResult Parts([FromRoute] Guid itemId, [FromQuery] string path, [FromQuery] string? cuts, [FromQuery] string? free)
     {
-        if (!TryGetBook(itemId, out var book, out _, out var denied))
+        if (!TryGetTrack(itemId, path, out var book, out var a, out var denied))
         {
             return denied;
-        }
-
-        if (string.IsNullOrEmpty(path) || Tracks(book).GetValueOrDefault(path) is not { } a)
-        {
-            return NotFound();
         }
 
         if (Numbers(cuts) is not { } at)
@@ -123,14 +119,9 @@ public class ReadAlongController(ILibraryManager libraryManager, IUserManager us
     [Authorize]
     public ActionResult PausesOf([FromRoute] Guid itemId, [FromQuery] string path)
     {
-        if (!TryGetBook(itemId, out var book, out _, out var denied))
+        if (!TryGetTrack(itemId, path, out var book, out var a, out var denied))
         {
             return denied;
-        }
-
-        if (string.IsNullOrEmpty(path) || Tracks(book).GetValueOrDefault(path) is not { } a)
-        {
-            return NotFound();
         }
 
         // narration inside an EPUB is a stretch of that file; ffmpeg can be told so
@@ -165,15 +156,9 @@ public class ReadAlongController(ILibraryManager libraryManager, IUserManager us
     [Authorize]
     public ActionResult Audio([FromRoute] Guid itemId, [FromQuery] string path, [FromQuery] int? a, [FromQuery] int? b, [FromQuery] string? v)
     {
-        if (!TryGetBook(itemId, out var book, out _, out var denied))
+        if (!TryGetTrack(itemId, path, out _, out var audio, out var denied))
         {
             return denied;
-        }
-
-        // `path` is only ever looked up in the book's own list; it is never used as a file path
-        if (string.IsNullOrEmpty(path) || Tracks(book).GetValueOrDefault(path) is not { } audio)
-        {
-            return NotFound();
         }
 
         var modified = new FileInfo(audio.FilePath).LastWriteTimeUtc;
@@ -201,6 +186,21 @@ public class ReadAlongController(ILibraryManager libraryManager, IUserManager us
             modified,
             new EntityTagHeaderValue($"\"{tag}-{a:x}-{b:x}\""),
             enableRangeProcessing: true);
+    }
+
+    /// <summary>What keeps the reader from working, for the plugin's page. Administrators only.</summary>
+    [HttpGet("Setup")]
+    [Authorize(Policy = MediaBrowser.Common.Api.Policies.RequiresElevation)]
+    public ActionResult Setup()
+    {
+        Response.Headers.CacheControl = "no-store";
+        return new JsonResult(new
+        {
+            version = typeof(ReadAlongController).Assembly.GetName().Version?.ToString(),
+            fileTransformation = WebInjection.Found,
+            inPages = WebInjection.Registered,
+            missing = (Plugin.Instance?.Configuration.AudioRoots ?? []).Where(r => !string.IsNullOrWhiteSpace(r) && !Directory.Exists(r)),
+        });
     }
 
     /// <summary>What the workflow has made, is making and is missing. Administrators only.</summary>

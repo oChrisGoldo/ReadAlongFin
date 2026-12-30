@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>
 /// An English dictionary that needs no internet: WordNet, packed by tools/build-dictionary.mjs. Words are kept in

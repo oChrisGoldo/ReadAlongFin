@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>
 /// Where nothing is said in a recording, for "skip silence". Jellyfin's ffmpeg listens to the whole file once, at low

@@ -47,7 +47,8 @@ export const SPOKEN = { gold: null, ...MARKERS } // gold: made for each theme
 /** The word within it: always filled, and with dark letters, so that it stands out from the sentence in every theme. */
 export function wordCss({ words, wordColor }, theme) {
     if (!words) return ''
-    return `::highlight(gra-word) { background-color: ${SPOKEN[wordColor] ?? (theme.chrome === 'dark' ? '#e9c46a' : '#e3a92f')}; color: #101210; }`
+    return `::highlight(gra-word) { background-color: ${SPOKEN[wordColor] ?? (theme.chrome === 'dark' ? '#e9c46a' : '#e3a92f')}; color: #101210; }
+    @media (forced-colors: active) { ::highlight(gra-word) { background-color: HighlightText; color: Highlight; } }`
 }
 /** The look of the spoken sentence. Uncertain matches stay weaker than certain ones in every style. */
 export function spokenCss({ spokenColor, spokenStyle }, theme) {
@@ -61,5 +62,10 @@ export function spokenCss({ spokenColor, spokenStyle }, theme) {
     .-epub-media-overlay-active, .gra-active { background-color: ${soft} !important; color: inherit !important; border-radius: .18em;
       box-decoration-break: clone; -webkit-box-decoration-break: clone; }
     .gra-active.gra-uncertain { background-color: transparent !important; text-decoration: underline 2px ${soft}; text-underline-offset: .18em; }
-    ::highlight(gra-active) { background-color: ${soft}; }`
+    ::highlight(gra-active) { background-color: ${soft}; }
+    @media (forced-colors: active) { /* high contrast: the system takes every background away, and gives two colors for this */
+      .-epub-media-overlay-active, .gra-active { forced-color-adjust: none; background-color: Highlight !important; color: HighlightText !important; }
+      .gra-active.gra-uncertain { background-color: Canvas !important; color: CanvasText !important; text-decoration-color: Highlight; }
+      ::highlight(gra-active) { background-color: Highlight; color: HighlightText; }
+    }`
 }

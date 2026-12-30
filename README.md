@@ -1,5 +1,7 @@
 # ReadAlongFin
 
+![ReadAlongFin](docs/images/logo.png)
+
 Read and listen to your books at the same time, right inside Jellyfin.
 
 The narrator plays, the words light up as they are spoken, and the pages turn on their own. No second server, no second
@@ -7,10 +9,29 @@ login, no second copy of your audiobooks. Just Jellyfin.
 
 No EPUB for a book? The audiobook still gets a proper listening screen with big buttons.
 
-> Heads up: this is not released yet. In the code it still goes by its first name, Gold Read-Along. That name is where
-> everybody's places and notes are stored, so it stays until I have a clean way to move them.
+![A page of The Velveteen Rabbit, with the spoken sentence and the spoken word marked](docs/images/reading.png)
+
+> This is an early version. It runs on my own server every day, but nobody besides me has used it yet. If something breaks on
+> yours, [tell me](https://github.com/oChrisGoldo/ReadAlongFin/issues).
+
+## Install
+
+You need Jellyfin 12.0 or later. In Jellyfin, go to **Dashboard > Plugins > Repositories** and add these two:
+
+| Name | Address |
+| --- | --- |
+| File Transformation | `https://www.iamparadox.dev/jellyfin/plugins/manifest.json` |
+| ReadAlongFin | `https://raw.githubusercontent.com/oChrisGoldo/ReadAlongFin/main/manifest.json` |
+
+Then install **File Transformation** and **ReadAlongFin** from the catalog and restart Jellyfin. That's it. Updates show up in the
+same place.
+
+Now open a book. If it still opens in the old reader, press Ctrl + F5 once, or close and reopen the app. The plugin's own page
+tells you if something is missing.
 
 ## What it does
+
+![The listening screen on a phone, and the library with its symbols](docs/images/phone.png)
 
 **Reading along**
 - Lights up the sentence, and the exact word being spoken inside it.
@@ -50,12 +71,33 @@ Already have EPUB 3 books with Media Overlays from somewhere else? Those work as
 
 ## What you need
 
-- Jellyfin **12.4**. That's the only version I test on.
+- Jellyfin **12.0 to 12.4**. Not 10.x, sorry: that one is built on something older.
 - The [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin, 3.0.3 or later.
-- A library of the type *Books* with your EPUBs and audiobooks (.m4b, .m4a or .mp3).
+- A library of the type *Books* with your EPUBs and audiobooks (.m4b, .m4a or .mp3). Keep them in separate folders, for example
+  `Audiobooks`, `Ebooks` and `Read-Along`, all in one library. If an EPUB lies in the same folder as an audiobook, Jellyfin only
+  shows the audiobook.
 - For the voice and text together: read-along books made with Storyteller. [Here is how I make mine](docs/MAKING-READ-ALONGS.md).
 
 Works in the browser and in the Jellyfin Android app. TV apps can't show it, because they don't use Jellyfin's web pages.
+
+### What I tested
+
+The plugin was installed from its catalog on a fresh Jellyfin on each of these, and then used:
+
+| System | Result |
+| --- | --- |
+| Official Docker image, Jellyfin 12.0, 12.1, 12.2, 12.3 and 12.4 | works |
+| LinuxServer.io image (Unraid and many NAS) | works |
+| Debian 13 and Ubuntu 24.04 packages | works |
+| ARM 64, like a Raspberry Pi (emulated, so slow, but it all worked) | works |
+| Docker without root and with a read-only system | works |
+| One processor core and 1 GB of memory | works |
+| Behind nginx with HTTPS and a base URL | works |
+| Windows | works, that's what I run |
+| macOS server | not tested, I don't have one |
+
+For reading: Edge and Chrome, Firefox, the engine of Safari, and screen sizes from a 320-pixel phone to a 4K monitor. The iPhone and
+iPad results come from a simulator. If you have a real one, I'd love to hear how it goes.
 
 ## Settings
 
@@ -69,17 +111,18 @@ Nothing leaves your server.
 | What | Where it is |
 | --- | --- |
 | Your place in a book | Jellyfin's own preferences, per user |
-| Bookmarks, highlights, notes | `plugins/configurations/GoldTV.ReadAlong/marks` |
-| Reading history and goals | `plugins/configurations/GoldTV.ReadAlong/history` |
+| Bookmarks, highlights, notes | `plugins/configurations/ReadAlongFin/marks` |
+| Reading history and goals | `plugins/configurations/ReadAlongFin/history` |
 | Age ratings | Jellyfin's own field |
 
 Other users can't read your notes through the plugin, not even admins. Anyone who can open the files on the server can.
-Uninstall it and the settings go, but what people wrote stays. Delete a user and their notes and history go too.
+Uninstall it and the settings go, but what people wrote stays, so it is all there if you come back. If you want everything gone, press
+"Delete them all" on the plugin's page first. Delete a user and their notes and history go too.
 
 ## What it can't do
 
 - Open books with DRM.
-- Boost the volume on iPhones and iPads. I haven't tried an iPhone at all yet.
+- Boost the volume on iPhones and iPads.
 - Light up single words when the book only has timing for whole sentences. My [book maker](docs/MAKING-READ-ALONGS.md) adds the words.
 - Light up single words in browsers from before 2023. You still get the sentence.
 - Run on a new Jellyfin version without a new build.

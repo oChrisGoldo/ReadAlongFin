@@ -44,15 +44,15 @@ async function open(device, book, { prefs } = {}) {
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => { if (m.type() === 'error' && !/404|503|ERR_/.test(m.text())) errors.push(m.text()) })
     await page.goto(`${BASE}/dev/harness.html?user=u${Math.random()}&server=1`)
-    if (prefs) await page.evaluate(p => localStorage.setItem('gold-readalong:prefs', JSON.stringify(p)), prefs)
+    if (prefs) await page.evaluate(p => localStorage.setItem('readalongfin:prefs', JSON.stringify(p)), prefs)
     await page.waitForFunction(() => window.__ready)
     await page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), book)
-    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('goldReadAlong').shadowRoot.querySelector('.loading').hidden)
-    const cdp = await ctx.newCDPSession(page), $ = sel => page.locator(`#goldReadAlong ${sel}`)
+    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('readAlongFin').shadowRoot.querySelector('.loading').hidden)
+    const cdp = await ctx.newCDPSession(page), $ = sel => page.locator(`#readAlongFin ${sel}`)
     const p = {
         ctx, page, errors, $,
         look: () => page.evaluate(() => {
-            const r = window.reader(), now = r.view.renderer.getContents()[0], s = document.getElementById('goldReadAlong').shadowRoot, stage = s.querySelector('.stage').getBoundingClientRect(), f = now.doc.defaultView.frameElement.getBoundingClientRect()
+            const r = window.reader(), now = r.view.renderer.getContents()[0], s = document.getElementById('readAlongFin').shadowRoot, stage = s.querySelector('.stage').getBoundingClientRect(), f = now.doc.defaultView.frameElement.getBoundingClientRect()
             const shown = q => { const b = q.getBoundingClientRect(), x = b.left + b.width / 2 + f.left, y = b.top + b.height / 2 + f.top; return b.width > 0 && x > stage.left && x < stage.right && y > stage.top && y < stage.bottom }
             const mark = [...now.doc.defaultView.CSS.highlights.get('gra-word') ?? []][0], at = r.spoken.range
             return {
@@ -225,7 +225,7 @@ await test('settings: the word mark can be switched off and gets its own color; 
     await from(q, await middle(q)); await sleep(3000); const l = await q.look(); assert(l.word === null && l.spoken && !l.spoken.exact, l)
 })
 
-const tab = async p => { await p.$('header [data-act=toc]').click(); await p.$('[data-tab=who]').click(); await p.page.waitForFunction(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('.who-list').children.length); return p.$('.who-list').innerText() }
+const tab = async p => { await p.$('header [data-act=toc]').click(); await p.$('[data-tab=who]').click(); await p.page.waitForFunction(() => document.getElementById('readAlongFin').shadowRoot.querySelector('.who-list').children.length); return p.$('.who-list').innerText() }
 await test('people: whoever has come up so far, and nothing of what is still to come', async () => {
     const p = await open(PHONE, PEOPLE)
     await from(p, await middle(p)); let t = await tab(p)

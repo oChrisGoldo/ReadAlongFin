@@ -23,16 +23,16 @@ async function open(book = 'announced-fixture', prefs) {
     const ctx = await browser.newContext(TAP), page = await ctx.newPage(), errors = []
     page.on('pageerror', e => errors.push(e.message))
     await page.goto(`${BASE}/dev/harness.html?user=u${Math.random()}&server=1`)
-    if (prefs) await page.evaluate(p => localStorage.setItem('gold-readalong:prefs', JSON.stringify(p)), prefs)
+    if (prefs) await page.evaluate(p => localStorage.setItem('readalongfin:prefs', JSON.stringify(p)), prefs)
     await page.waitForFunction(() => window.__ready)
     await page.evaluate(b => window.openBook(window.__books.find(x => x.Name === b).Id), book)
-    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('goldReadAlong').shadowRoot.querySelector('.loading').hidden)
-    const look = () => page.evaluate(() => { const r = window.reader(), s = document.getElementById('goldReadAlong').shadowRoot, c = r.view.renderer.getContents()[0], e = r.engine
+    await page.waitForFunction(() => window.reader()?.view?.lastLocation && document.getElementById('readAlongFin').shadowRoot.querySelector('.loading').hidden)
+    const look = () => page.evaluate(() => { const r = window.reader(), s = document.getElementById('readAlongFin').shadowRoot, c = r.view.renderer.getContents()[0], e = r.engine
         return { at: e.position?.global ?? null, page: c.index, marked: c.doc?.querySelector('.gra-active')?.id ?? null, entry: e.entry?.parId, playing: e.playing, status: s.querySelector('.status').textContent, chapter: s.querySelector('.chapter')?.textContent, first: r.view.lastLocation?.range?.startContainer?.ownerDocument === c.doc } })
     const lines = await page.evaluate(() => window.reader().timeline.entries.map(e => ({ id: e.parId, section: e.section, b: e.begin, e: e.end, lead: !!e.lead, unsure: !!e.unsure, audioOnly: e.audioOnly })))
     const until = async (what, ok, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(40)) { const s = await look(); if (ok(s)) return s } throw new Error(`${what}: ${JSON.stringify(await look())}`) }
     const seek = t => page.evaluate(async t => { const e = window.reader().engine; await e.seekGlobal(t); await e.play() }, t)
-    return { page, errors, look, lines, line: id => lines.find(l => l.id === id), until, seek, $: s => page.locator(`#goldReadAlong ${s}`) }
+    return { page, errors, look, lines, line: id => lines.find(l => l.id === id), until, seek, $: s => page.locator(`#readAlongFin ${s}`) }
 }
 
 await test('the voice runs into the next chapter: its page is there as soon as the last line is over', async () => {

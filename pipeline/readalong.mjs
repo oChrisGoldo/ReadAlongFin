@@ -45,7 +45,7 @@ const flag = n => rest.includes(`--${n}`)
 const arg = (n, d) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : d }
 const cfg = JSON.parse(readFileSync(arg('config', join(here, 'config.json')), 'utf8'))
 const AUDIO = new Set(['.m4b', '.m4a', '.mp3', '.mp4', '.ogg', '.opus', '.flac', '.aac'])
-const MAP = 'META-INF/gold-readalong.json'
+const MAP = 'META-INF/readalongfin.json', MAP_WAS = 'META-INF/gold-readalong.json' // in books made before 0.11
 const PASS = 0.9, REVIEW = 0.8
 
 // ---------------------------------------------------------------- state between runs
@@ -84,7 +84,7 @@ async function openEpub(file) {
     const reader = new ZipReader(new BlobReader(await openAsBlob(file)))
     const entries = (await reader.getEntries()).filter(e => !e.directory)
     const map = new Map(entries.map(e => [e.filename, e]))
-    const text = async p => map.has(p) ? map.get(p).getData(new TextWriter()) : null
+    const text = async p => map.has(p) ? map.get(p).getData(new TextWriter()) : p === MAP && map.has(MAP_WAS) ? map.get(MAP_WAS).getData(new TextWriter()) : null
     const container = await text('META-INF/container.xml')
     const opfPath = container && /full-path\s*=\s*["']([^"']+)/.exec(container)?.[1]
     const opf = opfPath && await text(opfPath)
@@ -414,7 +414,7 @@ async function addWords(file, marked, out) {
 async function rewrite(epub, files, out, drop = () => false) {
     const zip = new ZipWriter(new Uint8ArrayWriter(), { extendedTimestamp: false })
     await zip.add('mimetype', new TextReader('application/epub+zip'), { level: 0, dataDescriptor: false })
-    for (const e of epub.entries) if (e.filename !== 'mimetype' && !files.has(e.filename) && !drop(e.filename)) await zip.add(e.filename, new Uint8ArrayReader(await e.getData(new Uint8ArrayWriter())))
+    for (const e of epub.entries) if (e.filename !== 'mimetype' && !files.has(e.filename) && !(e.filename === MAP_WAS && files.has(MAP)) && !drop(e.filename)) await zip.add(e.filename, new Uint8ArrayReader(await e.getData(new Uint8ArrayWriter())))
     for (const [name, text] of files) await zip.add(name, new TextReader(text))
     const bytes = await zip.close()
     await epub.reader.close() // it may be the same file
@@ -712,7 +712,7 @@ if (command === 'scan') {
             const small = join(from, `${safe(b.title)}.epub`), file = published(b), aside = join(cfg.work, 'before-words', `${nameOf(b)}.epub`)
             if (!existsSync(small)) continue
             // everything but what was added has to be the book that is there now
-            const [x, y] = [await openEpub(small), await openEpub(file)], added = n => n === MAP || n === WHO || n.startsWith('META-INF/words/')
+            const [x, y] = [await openEpub(small), await openEpub(file)], added = n => n === MAP || n === MAP_WAS || n === WHO || n.startsWith('META-INF/words/')
             const sum = async z => { const h = createHash('sha256'); for (const e of [...z.entries].sort((a, b) => a.filename < b.filename ? -1 : 1)) if (!added(e.filename)) h.update(`${e.filename} ${await hashEntry(e)}\n`); await z.reader.close(); return h.digest('hex') }
             const [a, c] = [await sum(x), await sum(y)]
             if (a !== c || (await verify(small, { audioSeconds: b.seconds })).verdict === 'fail') { bad++; console.log(`${b.title}: not published, it is not the book that is in the library`); continue }

@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>What one user can see of every book. Books: each file -> [EPUB, audiobook, read-along], null where there is none.</summary>
 /// <param name="Titles">How many books that are.</param>
@@ -151,7 +151,7 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
 }
 
 [ApiController]
-[Route("GoldReadAlong")]
+[Route("ReadAlongFin")]
 [Authorize]
 public class ShelfController(Shelf shelf, Ratings ratings, ILibraryManager libraryManager, IUserManager userManager, ILogger<ShelfController> logger) : BookController(libraryManager, userManager, logger)
 {

@@ -1,48 +1,31 @@
 # Developing ReadAlongFin
 
-Notes for whoever works on the code: how things are built, why they are the way they are, and how they are tested. The server
-that it was written for is called "Gold TV" here. Paths such as `D:\Books` stand for your own; `local.json` (see `paths.mjs`)
-tells the scripts where things are.
+Notes for whoever works on the code: how things are built, why they are the way they are, and how they are tested. Paths such as
+`D:\Books` stand for your own; `local.json` (see `paths.mjs`) tells the scripts where things are.
 
-Read-along books inside Jellyfin 12.4 (web client): the narrator's voice, the sentence being read
-highlighted, pages that turn by themselves, tap a sentence to hear it, per-user place on every device.
-Same Jellyfin, same sign-in. No second app, no second copy of the audio. Since 0.5.0 also a listening screen, for
-audiobooks without a text as well, bookmarks, highlights, notes, search in the book and a dictionary. Since 0.6.0
-fonts, a night theme, brightness, a reading ruler, louder sound for quiet recordings, and a reading history with goals.
+Read-along books inside Jellyfin's web client: the narrator's voice, the sentence and the word being read highlighted, pages
+that turn by themselves, tap a sentence to hear it, a place for every user on every device. Same Jellyfin, same sign-in. No
+second app, no second copy of the audio. The version numbers in this text say since when something is there; everything before
+0.11 was used on one server only.
 
 Two parts:
 
 1. **Server plugin** (`plugin/`, one DLL). Adds the reader to Jellyfin's web client in memory, through the
-   File Transformation plugin that Gold TV already has; streams narration out of the original audiobook file.
+   [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin; streams narration out of the original audiobook file.
    No Jellyfin file is changed.
-2. **Workflow** (`pipeline/`). Pairs an EPUB with its audiobook, aligns them with Storyteller on this PC,
+2. **Book maker** (`pipeline/`), optional. Pairs an EPUB with its audiobook, aligns them with Storyteller on your PC,
    checks the result, and publishes a small EPUB (text and timings, about 1 MB) into a Jellyfin book library.
 
-## Where everything lives
+## The book maker
+
+How to set it up is in [Making read-alongs](MAKING-READ-ALONGS.md). A folder of books looks like this:
 
     D:\Books\Audiobooks                         the audiobooks (Author\Title or Author\Series\Title)
-    D:\Books\Ebooks                             drop EPUBs here, or put them beside their audiobook
-    D:\Books\Read-Along                         finished read-alongs: the Jellyfin library, written by the workflow
-    D:\Books\How to add a book.txt              the short version of this page
-    %LOCALAPPDATA%\GoldenArchives\ReadAlong      the installed workflow: readalong.mjs, storyteller, config.json, work
-    <this folder and the one around it>             source, tests and the test server; not needed for everyday use
+    D:\Books\Ebooks                             EPUBs, or put them beside their audiobook
+    D:\Books\Read-Along                         finished read-alongs: a Jellyfin library, written by the book maker
 
-## Everyday use
-
-Add the audiobook and the EPUB; that is all. The scheduled task "Golden Archives - Read-Along" looks every
-10 minutes, waits until files have stopped changing for 2 minutes, then aligns, checks and publishes. It waits
-while the graphics card converts a stream or has less than 4.2 GB free. Its log is
-%LOCALAPPDATA%\GoldenArchives\SilentTasks\logs\read-along.log.
-
-By hand, in the installed folder:
-
-    node readalong.mjs scan                       what is ready, made, held or missing
-    node readalong.mjs make --only "title"        make one book now (also a held one)
-    node readalong.mjs accept --only "title"      publish a held book after looking at it
-    node readalong.mjs starts --only "title"      listen again to where the book and its chapters begin, and correct a made book
-    node readalong.mjs words --only "title"        find out when every single word is spoken, for books made before 0.10
-    node readalong.mjs who --only "title"          make the list of the people in a book
-    node readalong.mjs relabel                    refresh title, series and date of made books, without aligning
+`auto` is for a scheduled task that runs every few minutes: it waits until files have stopped changing for 2 minutes, then aligns,
+checks and publishes. It waits while the graphics card converts a stream or has less than 4.2 GB free.
 
 - `pass`: 90% or more of the sentences matched and no problems. Published; Jellyfin lists it after about a minute.
 - `held`: not published; the reason is in work\reports and in status.json. Not tried again until a file changes.
@@ -53,15 +36,11 @@ By hand, in the installed folder:
   recognition listens to every chapter start once more: the sound is cut at its pauses, every stretch is recognized alone,
   and a line gets its time only when its words were heard. What is not in the book becomes "audio-only". Takes 3 to 10
   minutes a book on the processor. `made.starts` in the book says what was found; the book as it was is in
-  work\before-starts. Needs `hear` in config.json: `tools\install-workflow.ps1 hear` installs it. Without it nothing else changes.
+  work\before-starts. Needs `hear` in config.json. Without it nothing else changes.
 - Jellyfin does not watch a library folder that is empty. If Read-Along was ever emptied, run a library scan once.
 
 Config keys: `audiobooks[]`, `ebooks[]`, `skip[]` (words in EPUB file names to leave out), `library`, `work`,
 `ffprobe`, `stalign`, `hear` (python.exe with faster-whisper), `ai` (`url` of an Ollama server, `model`, and `via`, a Docker container that can reach it), `freeCardMB`, `waitForStreams`, `settleSeconds`.
-
-Install or update the workflow after a change in `pipeline/`:
-
-    powershell -ExecutionPolicy Bypass -File tools\install-workflow.ps1 files     # then: hear | task | untask | status
 
 ## Listening, notes, search (since 0.5.0)
 
@@ -77,7 +56,7 @@ Install or update the workflow after a change in `pipeline/`:
   background). Measured on 77 audiobooks: 93% of the cuts fall into silence, 25% without it.
 - **Bookmarks, highlights, notes** (`src/marks.js` keeps and syncs them, `src/notes.js` shows them, `plugin/MarkStore.cs`
   stores them): private to each user, one file per user and book in
-  `plugins\configurations\GoldTV.ReadAlong\marks`, where Jellyfin backups look. A mark remembers its words, so it is found
+  `plugins\configurations\ReadAlongFin\marks`, where Jellyfin backups look. A mark remembers its words, so it is found
   again in a new edition; it follows a book that was moved, by title and author. "Save as a text file" exports them.
 - **Hold menu** (`src/holding.js`): hold a finger on a sentence, select with the mouse, or use the right button. A short tap
   still plays at once. Keys: H marks the sentence being read, B bookmark, T view, / search.
@@ -139,7 +118,7 @@ after several visits to the home page, look there first. On the test server thes
 - **Three symbols below every cover** (`src/formats.js`): a book for the EPUB, headphones for the audiobook, a book with headphones
   for the read-along. What is missing stays faint, the read-along has the color of the theme. On the page of a book the same
   three are named and lead from one to the other. It is part of the small script in every page and asks the server
-  (`GoldReadAlong/Formats`) only when a book is seen, then at most every five minutes.
+  (`ReadAlongFin/Formats`) only when a book is seen, then at most every five minutes.
 - **Which files are one book** (`plugin/Titles.cs`): by the recording that a read-along names, by the folder, by the [ASIN or ISBN]
   at the end of a folder's name, or by the title together with an author. Never by a similar title alone: a wrong match would
   hide a book. Two recordings ("Booktrack Edition") stay two books.
@@ -150,7 +129,7 @@ after several visits to the home page, look there first. On the test server thes
 - **Names of audiobooks** (`AudiobookNames`): "Hell Divers II_ Ghosts [B01M0RXA2W]" becomes "Hell Divers II: Ghosts" in Jellyfin, with
   a sort title, because Jellyfin sorts audiobooks like songs. Files and folders keep their names.
 - All of it can be switched off on the plugin's page, without a restart. Tests: `test/e2e/shelf.mjs`.
-- So one library of the type Books can hold everything: on Gold TV the folders Read-Along, Audiobooks and Ebooks.
+- So one library of the type Books can hold everything: the folders Read-Along, Audiobooks and Ebooks.
 
 ## The screen and the times (since 0.8.3)
 
@@ -178,7 +157,7 @@ after several visits to the home page, look there first. On the test server thes
   over once Web Audio really runs, and if the device stops it, playing stops with a message instead of going on in silence.
   Not offered on iPhones and iPads, which stop Web Audio when the screen is locked.
 - **History** (`src/history.js`, `src/historyview.js`, `plugin/HistoryStore.cs`): time per day and book, finished books, a goal
-  per year; one file per user in `plugins\configurations\GoldTV.ReadAlong\history`. A device sends its own total for a day,
+  per year; one file per user in `plugins\configurations\ReadAlongFin\history`. A device sends its own total for a day,
   never a difference, so nothing counts twice; devices add up. Reading counts while the page is on the screen and somebody
   touched it in the last three minutes. A book is finished in the last minute of its narration, or when its last page was open
   for 20 seconds; one tap takes it back, and it does not come back by itself. It can be switched off and deleted, and the
@@ -226,8 +205,8 @@ cut off by a power failure. Each rule below has a test that fails without it.
     (503) is not: what was to be sent waits.
 
 Names that hold data and must not change without carrying the data over: the plugin's GUID, the settings file
-`GoldTV.ReadAlong.xml` and the folders `GoldTV.ReadAlong\marks` and `GoldTV.ReadAlong\history` beside it, the client name `GoldReadAlong`, the ids `goldreadalong-<item>`, and the browser keys
-`gold-readalong:*`.
+`ReadAlongFin.xml` and the folders `ReadAlongFin\marks` and `ReadAlongFin\history` beside it, the client name `ReadAlongFin`, the ids `readalongfin-<item>`, and the browser keys
+`readalongfin:*`.
 
     node test\e2e\leftovers.mjs             # places and settings of other versions, replaced books, lost connection
     node test\e2e\lifecycle.mjs             # dashboard restarts, update while running, uninstall (test server)
@@ -236,18 +215,14 @@ Names that hold data and must not change without carrying the data over: the plu
 After Dashboard > Restart, Jellyfin keeps its former self in memory, with every plugin. An updated plugin works at
 once, but its old file stays in use until Jellyfin is closed completely.
 
-## Install on Gold TV, and undo
+## Trying it on a server of your own
 
-    powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 plan     -Target production   # changes nothing
-    powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 install  -Target production   # backup, then 1 folder (+ 1 file the first time)
-    Dashboard > Restart
-    powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 verify   -Target production
-    powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 rollback -Target production   # then Dashboard > Restart
-
-`install` also updates: the version before it moves into the backup, and `rollback` brings it back.
+Build it, put `ReadAlongFin.dll` and `plugin/meta.json` into a folder `ReadAlongFin_<version>` in Jellyfin's plugins folder, and restart
+Jellyfin. `node tools/release.mjs --try http://<address>` makes a small repository in `dist/try` instead, for any web server, and
+Jellyfin installs from there as it would from GitHub.
 
 Fastest way back, without a restart: Dashboard > Plugins > ReadAlongFin > switch the reader off.
-For one browser only: `localStorage.setItem('gold-readalong:disabled', '1')`.
+For one browser only: `localStorage.setItem('readalongfin:disabled', '1')`.
 
 Storyteller: only the workflow uses it, to find out when each sentence is spoken (the npm package
 @storyteller-platform/align; not Storyteller's server or apps). Reading needs nothing of it: the reader plays any EPUB 3
@@ -267,13 +242,11 @@ unusual index, and mp3, are served whole as before. `test/cuts` checks this agai
 Lock screen and headphones (since 0.4.0): src/nowplaying.js.
 
 If a book opens as plain text, without narration controls, in one browser only: that browser is using Jellyfin's
-standard reader. Ctrl + F5 on a Gold TV page loads everything fresh. Up to 0.3.0 this happened in every browser that
-had used Gold TV before the plugin was installed: it kept its old copy of config.json, which lists the players, and
+standard reader. Ctrl + F5 on a Jellyfin page loads everything fresh. Up to 0.3.0 this happened in every browser that
+had used the server before the plugin was installed: it kept its old copy of config.json, which lists the players, and
 did not ask for a new one. Since 0.3.1 the reader's stub in index.html asks past that copy.
-`test\diagnostics\book-activity.py` shows which reader was used: ours leaves many small "is downloading" entries per
-book, the standard one leaves exactly one.
 
-After a Jellyfin update: the plugin is built against 12.4.0. Rebuild, run the tests below, then install.
+Jellyfin versions: the plugin is built with the packages of 12.0.0 and runs on 12.0 to 12.4 as it is. For a new Jellyfin, run `test/systems` first.
 
 The notices that have to be shipped with the plugin are `plugin\*.NOTICE.txt`.
 
@@ -291,7 +264,8 @@ The notices that have to be shipped with the plugin are `plugin\*.NOTICE.txt`.
                          neighbours.mjs (films keep working)
     test/fixtures        generators for the synthetic books
     test/diagnostics     small probes: at-time.mjs, sentences.mjs, ...
-    tools/               build-plugin.ps1, deploy.ps1, jellyfin-db.py, jellyfin-test*.{ps1,mjs}, test-all.ps1
+    test/systems         the systems Jellyfin runs on, in Docker, and the devices people read on
+    tools/               build-plugin.ps1, release.mjs, jellyfin-test*.{ps1,mjs}, test-all.ps1
     paths.mjs            where things are on this PC, with tools/local.ps1; local.json overrides both and is not published
 
 ## Build and test (PowerShell; use npm.cmd)
@@ -304,7 +278,7 @@ The notices that have to be shipped with the plugin are `plugin\*.NOTICE.txt`.
     node test\e2e\run.mjs --books ..\work\realbooks
     node test\e2e\soak.mjs --books ..\work\realbooks --rounds 40
 
-Isolated Jellyfin (127.0.0.1:18096, own data folder; never touches Gold TV):
+Isolated Jellyfin (127.0.0.1:18096, own data folder; never touches an installed Jellyfin):
 
     powershell -ExecutionPolicy Bypass -File tools\jellyfin-test.ps1 setup | update | plugins | start | restart | stop
     node tools\jellyfin-test-init.mjs      # first time: 2 test users, book library
@@ -316,9 +290,12 @@ Isolated Jellyfin (127.0.0.1:18096, own data folder; never touches Gold TV):
     node test\e2e\ways-in.mjs              # every button that starts a book, as administrator and as a normal user
     node test\e2e\returning-browser.mjs    # a browser that knew Jellyfin before the plugin was installed
 
-The plugin on Linux, in the official Docker image (its own container and volume, removed with `down`):
+The systems people run Jellyfin on, each in a container of its own. The plugin is installed from the catalog there, as it will be by
+others: official images 12.0 to 12.4, LinuxServer.io, the Debian and Ubuntu packages, ARM 64 (emulated), a container without root
+that can write nothing but its settings, one core with 1 GB, and a server behind nginx with HTTPS and a path of its own:
 
-    powershell -ExecutionPolicy Bypass -File tools\linux-test.ps1 up      # then: test | log | down
+    node test\systems\systems.mjs [--only docker-12.4,arm] [--keep]     # --clean removes what is left
+    node test\systems\clients.mjs                                     # 18 browsers and screens, on a server that was kept
 
 The workflow itself, on one short book in its own folder (about 1 minute):
 

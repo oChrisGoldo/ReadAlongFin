@@ -26,7 +26,7 @@ const test = async (name, fn) => {
 }
 const assert = (c, m) => { if (!c) throw new Error(m) }
 
-const auth = t => `MediaBrowser Client="GoldReadAlongTest", Device="e2e", DeviceId="gra-e2e", Version="0.1.0"${t ? `, Token="${t}"` : ''}`
+const auth = t => `MediaBrowser Client="ReadAlongFinTest", Device="e2e", DeviceId="gra-e2e", Version="0.1.0"${t ? `, Token="${t}"` : ''}`
 const api = async (method, path, token, body) => {
     const r = await fetch(base + path, { method, headers: { Authorization: auth(token), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     if (!r.ok) throw new Error(`${method} ${path} ${r.status}`)
@@ -76,13 +76,13 @@ async function openBook(page, itemId) {
     await page.goto(`${base}/web/#/details?id=${itemId}`)
     const btn = page.locator('.mainDetailButtons .btnPlay:not(.hide), .mainDetailButtons .btnResume:not(.hide)').first()
     await btn.waitFor({ timeout: 30000 })
-    const before = await page.evaluate(() => ({ bundleLoaded: !!window.GoldReadAlong?.openReader, stub: typeof window.GoldReadAlongPlayer }))
+    const before = await page.evaluate(() => ({ bundleLoaded: !!window.ReadAlongFin?.openReader, stub: typeof window.ReadAlongFinPlayer }))
     await btn.click()
-    await page.waitForFunction(() => document.getElementById('goldReadAlong')?.shadowRoot?.querySelector('.loading')?.hidden === true, null, { timeout: 60000 })
+    await page.waitForFunction(() => document.getElementById('readAlongFin')?.shadowRoot?.querySelector('.loading')?.hidden === true, null, { timeout: 60000 })
     return before
 }
 const reader = page => page.evaluate(() => {
-    const host = document.getElementById('goldReadAlong')
+    const host = document.getElementById('readAlongFin')
     const sr = host?.shadowRoot
     const a = sr?.querySelector('audio')
     const fv = sr?.querySelector('foliate-view')
@@ -91,7 +91,7 @@ const reader = page => page.evaluate(() => {
         chapter: sr?.querySelector('.chapter')?.textContent, audioTime: a ? a.currentTime + (+a.dataset.start || 0) : null, // second of the whole file, not of the part paused: a?.paused ?? null,
         active: doc?.querySelector('.gra-active')?.id ?? null, elapsed: sr?.querySelector('.elapsed')?.textContent }
 })
-const click = (page, act) => page.evaluate(a => document.getElementById('goldReadAlong').shadowRoot.querySelector(`[data-act=${a}]`).click(), act)
+const click = (page, act) => page.evaluate(a => document.getElementById('readAlongFin').shadowRoot.querySelector(`[data-act=${a}]`).click(), act)
 
 const admin = await loginApi('admin')
 const reader2 = await loginApi('reader2')
@@ -103,14 +103,14 @@ let saved
 await test('index.html and config.json are transformed in memory (no files changed)', async () => {
     const html = await (await fetch(`${base}/web/index.html`)).text()
     const cfg = await (await fetch(`${base}/web/config.json`)).json()
-    assert(html.includes('id="gold-readalong-player"'), 'player stub missing from index.html')
-    assert(cfg.plugins.indexOf('GoldReadAlongPlayer') >= 0 && cfg.plugins.indexOf('GoldReadAlongPlayer') < cfg.plugins.indexOf('bookPlayer/plugin'), 'plugin not registered before bookPlayer')
+    assert(html.includes('id="readalongfin-player"'), 'player stub missing from index.html')
+    assert(cfg.plugins.indexOf('ReadAlongFinPlayer') >= 0 && cfg.plugins.indexOf('ReadAlongFinPlayer') < cfg.plugins.indexOf('bookPlayer/plugin'), 'plugin not registered before bookPlayer')
     const disk = readFileSync(`${DEV}\\jellyfin-test\\web\\config.json`, 'utf8')
-    assert(!disk.includes('GoldReadAlong'), 'config.json on disk was modified')
+    assert(!disk.includes('ReadAlongFin'), 'config.json on disk was modified')
     return `plugins: ${cfg.plugins.slice(5, 8).join(', ')}â€¦`
 })
 
-await test('Read button opens the Gold Read-Along reader (not the stock reader), bundle loaded lazily', async () => {
+await test('Read button opens the ReadAlongFin reader (not the stock reader), bundle loaded lazily', async () => {
     const { ctx, page } = await webLogin('admin')
     const before = await openBook(page, book.Id)
     const r = await reader(page)
@@ -125,9 +125,9 @@ await test('narration plays with sync highlight inside Jellyfin; progress saved 
     const { ctx, page } = await webLogin('admin')
     await openBook(page, book.Id)
     await click(page, 'play')
-    await page.waitForFunction(() => { const a = document.getElementById('goldReadAlong').shadowRoot.querySelector('audio'); return a && !a.paused && a.currentTime > 1 }, null, { timeout: 30000 })
+    await page.waitForFunction(() => { const a = document.getElementById('readAlongFin').shadowRoot.querySelector('audio'); return a && !a.paused && a.currentTime > 1 }, null, { timeout: 30000 })
     // skip ahead to the story itself so the screenshot shows real narration
-    await page.evaluate(() => { const i = document.getElementById('goldReadAlong').shadowRoot.querySelector('.scrub input'); i.value = '120'; i.dispatchEvent(new Event('change')) })
+    await page.evaluate(() => { const i = document.getElementById('readAlongFin').shadowRoot.querySelector('.scrub input'); i.value = '120'; i.dispatchEvent(new Event('change')) })
     await sleep(4000)
     const r1 = await reader(page)
     await page.screenshot({ path: join(shots, 'jellyfin-reader-playing.png') })
@@ -135,11 +135,11 @@ await test('narration plays with sync highlight inside Jellyfin; progress saved 
     await sleep(800)
     const r2 = await reader(page)
     await click(page, 'close')
-    await page.waitForFunction(() => !document.getElementById('goldReadAlong'), null, { timeout: 15000 })
+    await page.waitForFunction(() => !document.getElementById('readAlongFin'), null, { timeout: 15000 })
     await sleep(2500) // playbackManager reports the stop
-    const logs = page.__log.filter(l => /error|GoldReadAlong/i.test(l)).slice(0, 8)
+    const logs = page.__log.filter(l => /error|ReadAlongFin/i.test(l)).slice(0, 8)
     await ctx.close()
-    const prefs = await api('GET', `/DisplayPreferences/goldreadalong-${book.Id}?userId=${admin.User.Id}&client=GoldReadAlong`, admin.AccessToken)
+    const prefs = await api('GET', `/DisplayPreferences/readalongfin-${book.Id}?userId=${admin.User.Id}&client=ReadAlongFin`, admin.AccessToken)
     saved = JSON.parse(prefs.CustomPrefs.position)
     const ud = await api('GET', `/UserItems/${book.Id}/UserData?userId=${admin.User.Id}`, admin.AccessToken).catch(() => null)
     assert(r1.active && !r1.paused, `not playing/highlighting: ${JSON.stringify(r1)} ${logs.join(' | ')}`)
@@ -158,16 +158,17 @@ await test('same user on another device resumes the same sentence; another user 
     await openBook(a.page, book.Id)
     await sleep(1500)
     const pos = await a.page.evaluate(() => {
-        const r = document.getElementById('goldReadAlong').shadowRoot
+        const r = document.getElementById('readAlongFin').shadowRoot
         return r.querySelector('.elapsed').textContent
     })
-    const resumed = await a.page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('foliate-view').renderer.getContents()[0].doc.querySelector('.gra-active')?.id ?? null)
+    const resumed = await a.page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('foliate-view').renderer.getContents()[0].doc.querySelector('.gra-active')?.id ?? null)
     await a.page.screenshot({ path: join(shots, 'jellyfin-reader-mobile-resumed.png') })
     await a.ctx.close()
+    const two = await loginApi('reader2'); await api('DELETE', `/UserPlayedItems/${book.Id}?userId=${two.User.Id}`, two.AccessToken) // Jellyfin's own place, from an earlier round
     const b = await webLogin('reader2')
     await openBook(b.page, book.Id)
     await sleep(1500)
-    const other = await b.page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('.elapsed').textContent)
+    const other = await b.page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('.elapsed').textContent)
     await b.ctx.close()
     const expect = saved.narration.entry.split('#')[1]
     assert(resumed === expect, `resumed ${resumed}, expected ${expect}`)
@@ -180,7 +181,7 @@ await test('browser Back closes the reader and stays on the book page', async ()
     await openBook(page, book.Id)
     const url = page.url()
     await page.goBack()
-    await page.waitForFunction(() => !document.getElementById('goldReadAlong'), null, { timeout: 15000 })
+    await page.waitForFunction(() => !document.getElementById('readAlongFin'), null, { timeout: 15000 })
     await sleep(800)
     const after = page.url()
     await ctx.close()
@@ -192,7 +193,7 @@ await test('plain EPUB opens in the same reader without narration controls', asy
     const plain = items.find(i => /plain/.test(i.Path ?? ''))
     const { ctx, page } = await webLogin('admin')
     await openBook(page, plain.Id)
-    const footerHidden = await page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('footer').hidden)
+    const footerHidden = await page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('footer').hidden)
     await page.screenshot({ path: join(shots, 'jellyfin-reader-plain.png') })
     await ctx.close()
     assert(footerHidden, 'narration controls shown for a book without overlays')
@@ -204,12 +205,12 @@ await test('plain EPUB opens in the same reader without narration controls', asy
 async function meter(page) {
     const cdp = await page.context().newCDPSession(page), urls = new Map(), m = { bytes: 0, requests: 0 }
     await cdp.send('Network.enable')
-    cdp.on('Network.requestWillBeSent', e => { if (/GoldReadAlong\/Items\/.*\/Audio/.test(e.request.url)) { urls.set(e.requestId, 1); m.requests++ } })
+    cdp.on('Network.requestWillBeSent', e => { if (/ReadAlongFin\/Items\/.*\/Audio/.test(e.request.url)) { urls.set(e.requestId, 1); m.requests++ } })
     cdp.on('Network.dataReceived', e => { if (urls.has(e.requestId)) m.bytes += e.encodedDataLength || e.dataLength })
     return m
 }
-const act = (page, fn, a) => page.evaluate(`(${fn})(document.getElementById('goldReadAlong').shadowRoot, ${JSON.stringify(a ?? null)})`)
-const playing = (page, ms = 20000) => page.waitForFunction(() => { const a = document.getElementById('goldReadAlong')?.shadowRoot.querySelector('audio'); return a && !a.paused && a.currentTime > 0 && a.readyState > 2 }, null, { timeout: ms })
+const act = (page, fn, a) => page.evaluate(`(${fn})(document.getElementById('readAlongFin').shadowRoot, ${JSON.stringify(a ?? null)})`)
+const playing = (page, ms = 20000) => page.waitForFunction(() => { const a = document.getElementById('readAlongFin')?.shadowRoot.querySelector('audio'); return a && !a.paused && a.currentTime > 0 && a.readyState > 2 }, null, { timeout: ms })
 const fileOf = re => items.find(i => re.test(i.Path ?? ''))
 const slim = fileOf(/The Happy Prince M4B\.epub$/), long = fileOf(/twelve-hours\.epub$/)
 
@@ -225,7 +226,7 @@ if (slim) await test('slim read-along: plays from the original M4B in pieces, hi
     const src = await act(page, r => r.querySelector('audio').currentSrc.replace(/ApiKey=[^&]+/, 'ApiKey=â€¦'))
     await click(page, 'play')
     await ctx.close()
-    assert(/GoldReadAlong\/Items\/.*\/Audio\?/.test(src) && !src.startsWith('blob:'), `source ${src}`)
+    assert(/ReadAlongFin\/Items\/.*\/Audio\?/.test(src) && !src.startsWith('blob:'), `source ${src}`)
     assert(r.active && r.audioTime > 3000, JSON.stringify(r))
     assert(m.bytes < 25e6, `fetched ${(m.bytes / 1e6).toFixed(1)} MB`)
     return `at ${r.elapsed}, sentence ${r.active}; ${(m.bytes / 1e6).toFixed(1)} of 114 MB fetched in ${m.requests} requests`
@@ -293,7 +294,7 @@ if (slim) await test('narration server not answering: other sentences still reac
     await openBook(page, slim.Id)
     let blocked = true
     const held = []
-    await page.route(/GoldReadAlong\/Items\/.*\/Audio/, r => blocked ? held.push(r) : r.continue())
+    await page.route(/ReadAlongFin\/Items\/.*\/Audio/, r => blocked ? held.push(r) : r.continue())
     await act(page, r => { const s = r.querySelector('.scrub input'); s.value = '300'; s.dispatchEvent(new Event('input')); s.dispatchEvent(new Event('change')) })
     await sleep(800)
     await click(page, 'play')
@@ -317,14 +318,14 @@ if (slim) await test('narration server not answering: other sentences still reac
 
 await test('our reader cannot load: Jellyfin\'s own reader opens the book instead', async () => {
     const { ctx, page } = await webLogin('admin')
-    await page.route(/gold-readalong\.js/, r => r.abort())
+    await page.route(/readalongfin\.js/, r => r.abort())
     await page.goto(`${base}/web/#/details?id=${book.Id}`)
     const btn = page.locator('.mainDetailButtons .btnPlay:not(.hide), .mainDetailButtons .btnResume:not(.hide)').first()
     await btn.waitFor({ timeout: 30000 })
     await btn.click()
     await page.waitForSelector('#bookPlayer', { timeout: 30000 })
     await sleep(4000)
-    const r = await page.evaluate(() => ({ stock: !!document.getElementById('bookPlayer'), text: !!document.querySelector('#bookPlayer iframe'), ours: !!document.getElementById('goldReadAlong') }))
+    const r = await page.evaluate(() => ({ stock: !!document.getElementById('bookPlayer'), text: !!document.querySelector('#bookPlayer iframe'), ours: !!document.getElementById('readAlongFin') }))
     await page.screenshot({ path: join(shots, 'jellyfin-stock-fallback.png') })
     await ctx.close()
     assert(r.stock && r.text && !r.ours, JSON.stringify(r))

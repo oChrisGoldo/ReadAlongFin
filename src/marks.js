@@ -9,7 +9,7 @@
 export const MARKERS = { yellow: '#f0b429', green: '#4caf6e', blue: '#4596e6', pink: '#e4608f' }
 export const COLORS = Object.keys(MARKERS)
 export const NOTE_LIMIT = 4000, QUOTE_LIMIT = 500
-const PREFIX = 'gold-readalong:marks:'
+const PREFIX = 'readalongfin:marks:'
 const RETRY = [5e3, 20e3, 60e3, 300e3]
 
 const isId = v => typeof v === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(v)

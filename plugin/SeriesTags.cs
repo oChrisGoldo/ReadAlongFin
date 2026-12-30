@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace GoldTV.ReadAlong;
+namespace ReadAlongFin;
 
 /// <summary>A series and the place of a book in it. Number is null when nobody says. Several books in one ("1-6") reach until 6.</summary>
 public sealed record SeriesPlace(string Name, decimal? Number, decimal? Until)

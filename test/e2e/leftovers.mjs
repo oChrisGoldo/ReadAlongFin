@@ -29,7 +29,7 @@ const idOf = name => books.find(b => b.Name === name).Id
 let n = 0
 /** One user with one book: what the server holds for it, and a page to read it on. */
 async function reader(name, { before, local, settings } = {}) {
-    const user = `left-${++n}-${Math.random()}`, id = idOf(name), url = `${BASE}/DisplayPreferences/goldreadalong-${id}?userId=${user}&client=GoldReadAlong`
+    const user = `left-${++n}-${Math.random()}`, id = idOf(name), url = `${BASE}/DisplayPreferences/readalongfin-${id}?userId=${user}&client=ReadAlongFin`
     const server = { get: async () => (await (await fetch(url, { headers: H })).json()).CustomPrefs, put: p => fetch(url, { method: 'POST', headers: H, body: JSON.stringify({ CustomPrefs: p }) }) }
     if (before) await server.put(before)
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } })
@@ -37,8 +37,8 @@ async function reader(name, { before, local, settings } = {}) {
         if (sessionStorage.getItem('set')) return
         sessionStorage.setItem('set', '1')
         if (local) localStorage.setItem(key, local)
-        if (settings) localStorage.setItem('gold-readalong:prefs', settings)
-    }, [`gold-readalong:pos:dev:${user}:${id}`, local, settings])
+        if (settings) localStorage.setItem('readalongfin:prefs', settings)
+    }, [`readalongfin:pos:dev:${user}:${id}`, local, settings])
     const page = await ctx.newPage()
     await page.goto(`${BASE}/dev/harness.html?user=${user}`)
     await page.waitForFunction(() => window.__ready)
@@ -71,8 +71,8 @@ await test('opening a book and closing it again changes nothing that was saved',
 })
 await test('every way to another page counts as reading: page button, contents list, a link; a new window size does not', async () => {
     const ways = {
-        'page button': p => p.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act="nextPage"]').click()),
-        'contents list': p => p.evaluate(() => [...document.getElementById('goldReadAlong').shadowRoot.querySelectorAll('.toc-list a')].at(-1).click()),
+        'page button': p => p.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act="nextPage"]').click()),
+        'contents list': p => p.evaluate(() => [...document.getElementById('readAlongFin').shadowRoot.querySelectorAll('.toc-list a')].at(-1).click()),
         'link in the text': p => p.evaluate(() => { return window.reader().view.goTo('OEBPS/Text/p2.xhtml') }),
         'a changed window size is not': p => p.setViewportSize({ width: 900, height: 700 }),
     }
@@ -104,7 +104,7 @@ await test('no connection while opening: an old copy on the device does not over
     await r.open()
     assert((await r.now()).index === 3, 'should start from the copy on the device')
     off = false
-    await r.page.waitForFunction(() => { const b = document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act="undo"]'); return b && !b.hidden && /other device/i.test(b.textContent) }, null, { timeout: 15000 })
+    await r.page.waitForFunction(() => { const b = document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act="undo"]'); return b && !b.hidden && /other device/i.test(b.textContent) }, null, { timeout: 15000 })
         .catch(() => { throw new Error('the newer place on the server is not offered') })
     await r.close(); await sleep(300)
     assert(JSON.parse((await r.server.get()).position).narration.entry === map.entries[far].key, 'the newer place was overwritten')
@@ -116,8 +116,8 @@ await test('no connection while opening: "go there" goes there; reading on saves
     let off = true
     await r.page.route('**/DisplayPreferences/**', x => off ? x.abort() : x.continue())
     await r.open(); off = false
-    await r.page.waitForFunction(() => /other device/i.test(document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act="undo"]:not([hidden])')?.textContent ?? ''), null, { timeout: 15000 })
-    await r.page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act="undo"]').click())
+    await r.page.waitForFunction(() => /other device/i.test(document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act="undo"]:not([hidden])')?.textContent ?? ''), null, { timeout: 15000 })
+    await r.page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act="undo"]').click())
     await r.page.waitForFunction(i => window.reader().engine.index === i, far, { timeout: 5000 })
     await r.page.evaluate(() => window.reader().engine.play()); await sleep(1500); await r.close(); await sleep(300)
     const p = JSON.parse((await r.server.get()).position)
@@ -165,10 +165,10 @@ await test('settings that make no sense fall back one by one, the good ones stay
     const { prefs: p, rate } = await r.now()
     assert(p.theme === 'paper' && p.fontScale === 1 && p.lineHeight === 1.5 && p.flow === 'paginated' && p.columns === 1 && p.highlight === 'all' && p.skipBack === 15 && p.speed === 1 && rate === 1, JSON.stringify(p))
     assert(p.skipFwd === 30, 'a good setting was lost')
-    const label = await r.page.evaluate(() => document.getElementById('goldReadAlong').shadowRoot.querySelector('[data-act="back"]').getAttribute('aria-label'))
+    const label = await r.page.evaluate(() => document.getElementById('readAlongFin').shadowRoot.querySelector('[data-act="back"]').getAttribute('aria-label'))
     assert(label === 'Back 15 seconds', label)
     await r.page.evaluate(() => window.reader().setPref('theme', 'night')); await sleep(100)
-    assert(await r.page.evaluate(() => JSON.parse(localStorage.getItem('gold-readalong:prefs')).fromLater) === 1, 'a setting of a later version was dropped')
+    assert(await r.page.evaluate(() => JSON.parse(localStorage.getItem('readalongfin:prefs')).fromLater) === 1, 'a setting of a later version was dropped')
 })
 console.log(`${count - bad}/${count} passed`)
 await browser.close(); server.kill()

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gold TV Read-Along — dev harness</title>
+<title>ReadAlongFin — dev harness</title>
 <style>
   body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #101210; color: #f5f3ec; }
   main { max-width: 760px; margin: 0 auto; padding: 24px; }
@@ -14,7 +14,7 @@
 </head>
 <body>
 <main>
-  <h1>Gold TV Read-Along — dev harness</h1>
+  <h1>ReadAlongFin — dev harness</h1>
   <p><small>Stands in for Jellyfin Web: the reader is started through the same media-player plugin class
   jellyfin-web loads, with a mock ApiClient that talks to the dev server's Jellyfin-compatible endpoints.</small></p>
   <ol id="books"></ol>
@@ -24,11 +24,11 @@
 // (webcomponents.js 0.7.24), which replaces document.createElement.
 if (new URLSearchParams(location.search).get('polyfill')) document.write('<script src="/node_modules/webcomponents.js/webcomponents-lite.min.js"><\/script>')
 </script>
-<script src="/dist/gold-readalong.js"></script>
+<script src="/dist/readalongfin.js"></script>
 <script>
 // --- mock of the jellyfin-apiclient surface the plugin uses ---
 const params = new URLSearchParams(location.search)
-if (params.get('server')) window.GoldReadAlongConfig = { server: 'GoldReadAlong' }
+if (params.get('server')) window.ReadAlongFinConfig = { server: 'ReadAlongFin' }
 const userId = params.get('user') ?? 'user-a'
 const base = params.get('norange') ? `${location.origin}/NoRange` : location.origin
 const apiClient = {
@@ -54,7 +54,7 @@ const Events = {
 }
 window.__toasts = []
 async function start() {
-    const Player = await window.GoldReadAlongPlayer()
+    const Player = await window.ReadAlongFinPlayer()
     window.player = new Player({ events: Events, loading: { show() {}, hide() {} }, ServerConnections: { getApiClient: () => apiClient }, toast: m => window.__toasts.push(m),
         // stands in for Jellyfin choosing the next player that accepts the item
         playbackManager: { play: async o => { if (window.player.canPlayItem(o.items[0])) return window.player.play(o); window.__stock = { id: o.items[0].Id, ours: window.player.canPlayItem(o.items[0]), start: o.startPositionTicks } } } })
