@@ -80,6 +80,7 @@ Uninstall it and the settings go, but what people wrote stays. Delete a user and
 
 - Open books with DRM.
 - Boost the volume on iPhones and iPads. I haven't tried an iPhone at all yet.
+- Light up single words when the book only has timing for whole sentences. My [book maker](docs/MAKING-READ-ALONGS.md) adds the words.
 - Light up single words in browsers from before 2023. You still get the sentence.
 - Run on a new Jellyfin version without a new build.
 
