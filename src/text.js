@@ -77,17 +77,18 @@ export function rangeOf(doc, start, end) {
     r.setEnd(b.node, Math.min(end - b.start, b.node.data.length))
     return r
 }
-/** From a range (or an element) on the page to places in the text. */
+/** From a range (or an element) on the page to places in the text; null when it is from a page that has just been turned. */
 export function placesOf(doc, range) {
+    const from = range?.nodeType ? range : range?.startContainer
+    if (!from || (from.ownerDocument ?? from) !== doc) return null
     const t = textOf(doc)
-    if (range?.nodeType) { const r = doc.createRange(); r.selectNodeContents(range); range = r }
-    if (!range) return null
+    if (range.nodeType) { const r = doc.createRange(); r.selectNodeContents(range); range = r }
     let start = -1, end = -1
     for (const { node, start: s } of t.nodes) {
         // where this text begins and ends within the range
-        const from = range.comparePoint(node, 0), to = range.comparePoint(node, node.data.length)
-        if (to < 0 || to === 0 && range.startContainer === node && range.startOffset === node.data.length) continue
-        if (from > 0 || from === 0 && range.endContainer === node && range.endOffset === 0) break
+        const begins = range.comparePoint(node, 0), ends = range.comparePoint(node, node.data.length)
+        if (ends < 0 || ends === 0 && range.startContainer === node && range.startOffset === node.data.length) continue
+        if (begins > 0 || begins === 0 && range.endContainer === node && range.endOffset === 0) break
         const a = range.startContainer === node ? range.startOffset : 0
         const b = range.endContainer === node ? range.endOffset : node.data.length
         if (start < 0) start = s + a

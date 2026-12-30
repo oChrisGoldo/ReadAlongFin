@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseHTML } from 'linkedom'
-import { fold, textOf, readText, findAll, findQuote, around, sentencesOf, sentenceAt, plain } from '../../src/text.js'
+import { fold, textOf, readText, findAll, findQuote, around, sentencesOf, sentenceAt, plain, placesOf } from '../../src/text.js'
 
 const page = body => parseHTML(`<!DOCTYPE html><html lang="en"><head><title>secret</title><style>p{}</style></head><body>${body}</body></html>`).document
 const says = (t, l) => l.map(s => t.raw.slice(s.start, s.end))
@@ -59,3 +59,10 @@ test('a page that is still arriving is read again when it is complete', () => {
     assert.equal(textOf(d), textOf(d))
 })
 test('scripts and styles in the text are not text', () => assert.equal(plain(readText(page('<p>a<script>var x</script> b</p><style>c</style>')).raw), 'a b'))
+
+test('a range from another page has no place in this one', () => {
+    const [a, b] = ['one', 'two'].map(w => parseHTML(`<html><body><p>${w}</p></body></html>`).document)
+    assert.equal(placesOf(a, b.querySelector('p')), null)
+    assert.equal(placesOf(a, { startContainer: b.querySelector('p').firstChild }), null)
+    assert.equal(placesOf(a, null), null)
+})

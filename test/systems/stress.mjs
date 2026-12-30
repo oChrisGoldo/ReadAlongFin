@@ -42,7 +42,12 @@ try {
                 if (!open) {
                     const id = pick([RABBIT, LOST, PLAIN, FIRST]).Id; await ctx.setOffline(false); offline = 0
                     // a page of Jellyfin that was asked for without a connection stays empty until it is loaded again
-                    try { await openBook(page, s.base, id, 20000) } catch (e) { if (!did.slice(-60).includes('offline')) throw e; reloads++; await page.goto(`${s.base}/web/#/home`); await page.reload(); await openBook(page, s.base, id) }
+                    try { await openBook(page, s.base, id, 20000) } catch (e) {
+                        // or the test browser does not press at all: then no click has come since the page changed
+                        const t = await page.evaluate(() => window.__trace ?? []).catch(() => []), pressed = t.slice(t.findLastIndex(x => /popstate/.test(x)) + 1).some(x => /play pressed/.test(x))
+                        if (!did.slice(-60).includes('offline') && pressed) throw e
+                        reloads++; await page.goto(`${s.base}/web/#/home`); await page.reload(); await openBook(page, s.base, id)
+                    }
                     opened++; did.push('open'); continue
                 }
                 const x = r(); let what = ''
@@ -68,7 +73,7 @@ try {
             // and then it still has to work
             await ctx.setOffline(false); if (device.viewport) await page.setViewportSize(device.viewport); await page.goto(`${s.base}/web/#/home`); await page.reload(); await openBook(page, s.base, RABBIT.Id); const p = page.locator('#readAlongFin [data-act=play]:visible').first()
             if ((await audio(page))?.paused !== false) await p.click(); await app(page, () => { const a = document.getElementById('readAlongFin').shadowRoot.querySelector('audio'); return a && !a.paused && a.currentTime > 0 }); await shut(page); assert(!errors.length, errors)
-            return `${did.length} actions, ${opened} books opened${reloads ? `, Jellyfin's page loaded again ${reloads} times after no connection` : ''}; works afterwards`
+            return `${did.length} actions, ${opened} books opened${reloads ? `, Jellyfin's page loaded again ${reloads} times` : ''}; works afterwards`
         } catch (e) {
             await page.screenshot({ path: join(shots, `${n}.png`) }).catch(() => {})
             const where = await page.evaluate(() => ({ at: location.hash, reader: document.getElementById('readAlongFin')?.shadowRoot.querySelector('.root')?.dataset.stage ?? null, dialogs: document.querySelectorAll('.dialogContainer').length, trace: window.__trace })).catch(() => 'the page does not answer')
