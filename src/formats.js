@@ -1,4 +1,4 @@
-// Below every cover of a book: three symbols for what it exists as. EPUB, audiobook, and the read-along that is made
+// Below every cover of a book: three symbols for what it exists as. EPUB (or PDF), audiobook, and the read-along that is made
 // from both (an EPUB 3 with the voice in step): a book, headphones, and a book that wears headphones. What does not
 // exist stays faint, so a look at a shelf shows what is still to do. On the page of a book the same three are named, and
 // lead from one to the other; the server shows only one card for each book (plugin/Shelf.cs).
@@ -7,7 +7,7 @@
 // theme. Part of the small script in every page, so: nothing is asked or watched for before a book is seen.
 
 export const KINDS = [
-    { name: 'EPUB', none: 'No EPUB yet', path: '<path d="M11.25 6.35C9.6 5.2 7.4 4.6 5 4.6c-.95 0-1.85.1-2.65.27a.75.75 0 0 0-.6.73v11.9c0 .48.44.83.9.74.74-.14 1.53-.22 2.35-.22 2.3 0 4.5.6 6.25 1.75zM12.75 6.35C14.4 5.2 16.6 4.6 19 4.6c.95 0 1.85.1 2.65.27.35.07.6.38.6.73v11.9c0 .48-.44.83-.9.74a12.6 12.6 0 0 0-2.35-.22c-2.3 0-4.5.6-6.25 1.75z"/>' },
+    { name: 'EPUB', pdf: 'PDF', none: 'No EPUB or PDF yet', path: '<path d="M11.25 6.35C9.6 5.2 7.4 4.6 5 4.6c-.95 0-1.85.1-2.65.27a.75.75 0 0 0-.6.73v11.9c0 .48.44.83.9.74.74-.14 1.53-.22 2.35-.22 2.3 0 4.5.6 6.25 1.75zM12.75 6.35C14.4 5.2 16.6 4.6 19 4.6c.95 0 1.85.1 2.65.27.35.07.6.38.6.73v11.9c0 .48-.44.83-.9.74a12.6 12.6 0 0 0-2.35-.22c-2.3 0-4.5.6-6.25 1.75z"/>' },
     { name: 'Audiobook', none: 'No audiobook yet', path: '<path d="M12 3a9 9 0 0 0-9 9v5.6a2.9 2.9 0 0 0 2.9 2.9h1.35c.7 0 1.25-.56 1.25-1.25v-5c0-.69-.56-1.25-1.25-1.25H5v-1a7 7 0 0 1 14 0v1h-2.25c-.69 0-1.25.56-1.25 1.25v5c0 .69.56 1.25 1.25 1.25h1.35a2.9 2.9 0 0 0 2.9-2.9V12a9 9 0 0 0-9-9z"/>' },
     { name: 'Read-along', none: 'No read-along yet', path: '<path d="M12 1.6a9.8 9.8 0 0 0-9.8 9.8v1a2.2 2.2 0 0 0-1.3 2v2.6a2.2 2.2 0 0 0 2.2 2.2h.7c.4 0 .7-.3.7-.7v-5.6c0-.4-.3-.7-.7-.7h-.2v-.8a8.4 8.4 0 0 1 16.8 0v.8h-.2c-.4 0-.7.3-.7.7v5.6c0 .4.3.7.7.7h.7a2.2 2.2 0 0 0 2.2-2.2v-2.6a2.2 2.2 0 0 0-1.3-2v-1A9.8 9.8 0 0 0 12 1.6z"/><path d="M11.4 10.7c-1.2-.8-2.7-1.2-4.3-1.2a.6.6 0 0 0-.6.6v9.4c0 .35.28.62.63.6 1.6-.05 3.05.35 4.27 1.2zM12.6 10.7c1.2-.8 2.7-1.2 4.3-1.2.35 0 .6.27.6.6v9.4a.6.6 0 0 1-.63.6c-1.6-.05-3.05.35-4.27 1.2z"/>' },
 ]
@@ -37,12 +37,13 @@ const CSS = `
 const OLD = 5 * 60e3   // then ask again when a book is seen
 const AGAIN = 15e3     // a book nobody knows: it may have come just now
 
-/** What a strip says, for screen readers and as a tooltip. */
-export const inWords = of => KINDS.map((k, i) => of[i] ? k.name : k.none).join(' · ')
+/** What a strip says, for screen readers and as a tooltip. `pdfs`: the files that are a PDF instead of an EPUB. */
+export const inWords = (of, pdfs) => KINDS.map((k, i) => of[i] ? nameOf(i, of[i], pdfs) : k.none).join(' · ')
+const nameOf = (i, id, pdfs) => pdfs?.has(id) && KINDS[i].pdf || KINDS[i].name
 
 export function showFormats(win = globalThis) {
     const doc = win.document
-    let books = null, rated = null, ratings = [], whose = '', asked = 0, asking = null, timer = 0, styled = false, round = ''
+    let books = null, pdfs = new Set(), rated = null, ratings = [], whose = '', asked = 0, asking = null, timer = 0, styled = false, round = ''
 
     const api = () => { const a = win.ApiClient; return a?.getCurrentUserId?.() && a.accessToken?.() ? a : null }
     const ask = a => asking ??= (async () => {
@@ -53,6 +54,7 @@ export function showFormats(win = globalThis) {
             if (r.status === 503) throw new Error('still looking through the books')
             const o = r.ok ? await r.json() : { books: {} }
             books = new Map(Object.entries(o.books))
+            pdfs = new Set(o.pdf ?? [])
             rated = o.rated ? new Map(Object.entries(o.rated)) : null // only for administrators
             ratings = o.ratings ?? []
         } catch { // no connection: the pages stay as they are, until the server answers
@@ -67,9 +69,9 @@ export function showFormats(win = globalThis) {
     const el = (tag, cls, html = '') => { const e = doc.createElement(tag); e.className = cls; e.innerHTML = html; return e }
     function strip(of) {
         const s = el('div', 'graFormats', KINDS.map((_, i) => `<i${of[i] ? ' class="on"' : ''}>${svg(i)}</i>`).join(''))
-        s.title = inWords(of)
+        s.title = inWords(of, pdfs)
         s.setAttribute('role', 'img')
-        s.setAttribute('aria-label', inWords(of))
+        s.setAttribute('aria-label', inWords(of, pdfs))
         return s
     }
     function versions(id, of, server) {
@@ -77,7 +79,7 @@ export function showFormats(win = globalThis) {
         v.setAttribute('role', 'group')
         v.setAttribute('aria-label', 'This book as')
         of.forEach((to, i) => {
-            const e = el(to ? 'a' : 'span', '', `${svg(i)}<b>${KINDS[i].name}</b>`)
+            const e = el(to ? 'a' : 'span', '', `${svg(i)}<b>${nameOf(i, to, pdfs)}</b>`)
             if (to) e.href = `#/details?id=${to}${server ? `&serverId=${server}` : ''}`
             else e.title = KINDS[i].none
             if (to === id) e.setAttribute('aria-current', 'true')

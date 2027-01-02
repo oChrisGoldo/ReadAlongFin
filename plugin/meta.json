@@ -1,14 +1,14 @@
 {
   "category": "General",
-  "changelog": "First public version. Every word is marked as it is spoken and the pages turn with the voice; bookmarks, highlights, notes, search, an offline dictionary, who is who, reading history; a listening screen for audiobooks; age ratings for books.",
+  "changelog": "A PDF can be used instead of an EPUB. Books that the book maker holds back can be approved, rejected or reprocessed on the plugin's page, with the reason next to it, and undone. Under the covers a PDF counts as the text of its book.",
   "description": "Read-along books inside Jellyfin: the text and the audiobook together, with every word marked as it is spoken. Audiobooks without an ebook get a listening screen of their own. Needs the File Transformation plugin.",
   "guid": "b0a7c9d2-6d2e-4b52-9a51-3f7d2f5e6a10",
   "name": "ReadAlongFin",
   "overview": "Read and listen at the same time, inside Jellyfin",
   "owner": "oChrisGoldo",
   "targetAbi": "12.0.0.0",
-  "timestamp": "2026-12-30T00:00:00.0000000Z",
-  "version": "0.11.0.0",
+  "timestamp": "2027-01-01T00:00:00.0000000Z",
+  "version": "0.12.0.0",
   "status": "Active",
   "autoUpdate": false,
   "assemblies": [

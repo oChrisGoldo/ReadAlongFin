@@ -8,7 +8,7 @@ import { createPlayerClass } from './jellyfin.js'
 import { openAudiobook, storeStartingAt, bylineOf, bookName } from './audiobook.js'
 import { notesOf } from './server.js'
 
-export const VERSION = '0.11.0'
+export const VERSION = '0.12.0'
 
 const api = { VERSION, openReader, openRemote, openBlob, LocalStore, JellyfinStore, buildTimeline, openAudiobook, storeStartingAt, people: bylineOf, bookName, notesOf }
 api.createPlayerClass = () => createPlayerClass({ loadApi: async () => api })

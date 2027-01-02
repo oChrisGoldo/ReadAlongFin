@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
@@ -12,7 +15,7 @@ namespace ReadAlongFin;
 
 [ApiController]
 [Route("ReadAlongFin")]
-public class ReadAlongController(ILibraryManager libraryManager, IUserManager userManager, IMediaEncoder mediaEncoder, ILogger<ReadAlongController> logger)
+public partial class ReadAlongController(ILibraryManager libraryManager, IUserManager userManager, IMediaEncoder mediaEncoder, ILogger<ReadAlongController> logger)
     : BookController(libraryManager, userManager, logger)
 {
     private static readonly Lazy<byte[]> _bundle = new(() => System.Text.Encoding.UTF8.GetBytes(WebInjection.ReadResource("readalongfin.js")));
@@ -203,31 +206,110 @@ public class ReadAlongController(ILibraryManager libraryManager, IUserManager us
         });
     }
 
-    /// <summary>What the workflow has made, is making and is missing. Administrators only.</summary>
+    /// <summary>What the workflow has made, is making and is missing, and what was decided here but not yet done. Administrators only.</summary>
     [HttpGet("Status")]
     [Authorize(Policy = MediaBrowser.Common.Api.Policies.RequiresElevation)]
     public async Task<ActionResult> Status(CancellationToken cancellationToken)
     {
-        // the setting names one kind of file only, so it cannot be used to read others
-        var file = Plugin.Instance?.Configuration.WorkflowStatus;
-        if (string.IsNullOrWhiteSpace(file) || !Path.IsPathFullyQualified(file)
-            || !string.Equals(Path.GetFileName(file), "status.json", StringComparison.OrdinalIgnoreCase)
-            || !System.IO.File.Exists(file) || new FileInfo(file).Length > 5_000_000)
+        if (StatusFile() is not { } file || await ReadStatus(file, cancellationToken).ConfigureAwait(false) is not { } status)
+        {
+            return NotFound();
+        }
+
+        var decided = new JsonObject();
+        try
+        {
+            foreach (var f in new DirectoryInfo(DecisionsOf(file)) is { Exists: true } d ? d.EnumerateFiles("*.json").Where(f => BookKey().IsMatch(Path.GetFileNameWithoutExtension(f.Name)) && f.Length < 10_000).Take(1000) : [])
+            {
+                decided[Path.GetFileNameWithoutExtension(f.Name)] = JsonNode.Parse(await System.IO.File.ReadAllTextAsync(f.FullName, cancellationToken).ConfigureAwait(false))?["action"]?.DeepClone();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            Log.LogDebug(ex, "ReadAlongFin: a decision was being picked up"); // the workflow deletes them when they are done
+        }
+
+        status["decided"] = decided;
+        Response.Headers.CacheControl = "no-store";
+        return new ContentResult { Content = status.ToJsonString(), ContentType = "application/json; charset=utf-8" };
+    }
+
+    /// <summary>What an administrator decides about a book that the workflow holds back. It is left for the workflow as a file beside its status.json.</summary>
+    /// <param name="book">The key of the book in status.json.</param>
+    /// <param name="choice">One of those that status.json offers for this book.</param>
+    [HttpPost("Status/{book}/{choice}")]
+    [Authorize(Policy = MediaBrowser.Common.Api.Policies.RequiresElevation)]
+    public async Task<ActionResult> Decide([FromRoute] string book, [FromRoute] string choice, CancellationToken cancellationToken)
+    {
+        // the key becomes the name of a file: twelve hexadecimal digits, and nothing else
+        if (!BookKey().IsMatch(book) || StatusFile() is not { } file || await ReadStatus(file, cancellationToken).ConfigureAwait(false) is not { } status)
         {
             return NotFound();
         }
 
         try
         {
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var json = await System.Text.Json.JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
-            Response.Headers.CacheControl = "no-store";
-            return new ContentResult { Content = json.RootElement.GetRawText(), ContentType = "application/json; charset=utf-8" };
+            if ((status["books"] as JsonArray)?.FirstOrDefault(b => (string?)b?["id"] == book)?["can"] is not JsonArray can || !can.Any(c => (string?)c == choice))
+            {
+                return Conflict(); // the workflow has been at it meanwhile
+            }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (InvalidOperationException)
+        {
+            return NotFound(); // not written by the workflow
+        }
+
+        return Written(() =>
+        {
+            var folder = Directory.CreateDirectory(DecisionsOf(file)).FullName;
+            var partial = Path.Combine(folder, $"{Guid.NewGuid():N}.partial");
+            System.IO.File.WriteAllText(partial, new JsonObject { ["action"] = choice, ["at"] = DateTime.UtcNow.ToString("O") }.ToJsonString());
+            System.IO.File.Move(partial, Path.Combine(folder, $"{book}.json"), true); // the workflow only ever sees the whole file
+        });
+    }
+
+    /// <summary>Takes a decision back before the workflow has seen it.</summary>
+    [HttpDelete("Status/{book}")]
+    [Authorize(Policy = MediaBrowser.Common.Api.Policies.RequiresElevation)]
+    public ActionResult Undecide([FromRoute] string book)
+        => BookKey().IsMatch(book) && StatusFile() is { } file && Directory.Exists(DecisionsOf(file)) ? Written(() => System.IO.File.Delete(Path.Combine(DecisionsOf(file), $"{book}.json"))) : NotFound();
+
+    [GeneratedRegex("^[0-9a-f]{12}\\z")]
+    private static partial Regex BookKey();
+
+    private static string DecisionsOf(string statusFile) => Path.Combine(Path.GetDirectoryName(statusFile)!, "decisions");
+
+    /// <summary>The setting names one kind of file only, so it cannot be used to read others.</summary>
+    private static string? StatusFile()
+        => Plugin.Instance?.Configuration.WorkflowStatus is { Length: > 0 } file && Path.IsPathFullyQualified(file)
+            && string.Equals(Path.GetFileName(file), "status.json", StringComparison.OrdinalIgnoreCase)
+            && new FileInfo(file) is { Exists: true, Length: <= 5_000_000 } ? file : null;
+
+    private async Task<JsonObject?> ReadStatus(string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return await JsonNode.ParseAsync(stream, documentOptions: Strict, cancellationToken: cancellationToken).ConfigureAwait(false) as JsonObject;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             Log.LogWarning(ex, "ReadAlongFin: cannot read the workflow status");
-            return NotFound();
+            return null;
+        }
+    }
+
+    private StatusCodeResult Written(Action write)
+    {
+        try
+        {
+            write();
+            return NoContent();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.LogError("ReadAlongFin: the decision could not be written ({Error}). Jellyfin needs to be allowed to write into the work folder of the book maker.", ex.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
     }
 }

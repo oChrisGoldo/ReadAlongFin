@@ -20,7 +20,8 @@ namespace ReadAlongFin;
 /// <summary>What one user can see of every book. Books: each file -> [EPUB, audiobook, read-along], null where there is none.</summary>
 /// <param name="Titles">How many books that are.</param>
 /// <param name="Rated">The files that have an age rating.</param>
-public sealed record UserShelf(IReadOnlyDictionary<Guid, Guid?[]> Books, HashSet<Guid> Hidden, int Titles, IReadOnlyDictionary<Guid, string> Rated);
+/// <param name="Pdfs">The files that stand where an EPUB would stand.</param>
+public sealed record UserShelf(IReadOnlyDictionary<Guid, Guid?[]> Books, HashSet<Guid> Hidden, int Titles, IReadOnlyDictionary<Guid, string> Rated, IReadOnlyList<Guid> Pdfs);
 
 /// <summary>Knows for every user which books exist as an EPUB, an audiobook and a read-along. Worked out when asked for, kept until a book comes or goes.</summary>
 /// <remarks>The first time, every EPUB has to be looked into. With thousands of them on a slow disk that takes minutes, so nobody who asks for a list of books waits for it.</remarks>
@@ -122,7 +123,7 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
 
     private UserShelf Build(Guid userId)
     {
-        if (users.GetUserById(userId) is not { } user) { return new UserShelf(new Dictionary<Guid, Guid?[]>(), [], 0, new Dictionary<Guid, string>()); }
+        if (users.GetUserById(userId) is not { } user) { return new UserShelf(new Dictionary<Guid, Guid?[]>(), [], 0, new Dictionary<Guid, string>(), []); }
 
         // asked as this user: a book they may not see is not there for them, and hides nothing
         var items = library.GetItemList(new InternalItemsQuery(user) { IncludeItemTypes = _kinds, Recursive = true, DtoOptions = new DtoOptions(false) });
@@ -140,7 +141,7 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
 
         var hidden = Titles.Doubles(titles);
         if (hidden.Count > 0) { HideEmptyFolders(items, hidden); }
-        return new UserShelf(books, hidden, titles.Count, items.Where(i => !string.IsNullOrEmpty(i.OfficialRating)).ToDictionary(i => i.Id, i => i.OfficialRating!));
+        return new UserShelf(books, hidden, titles.Count, items.Where(i => !string.IsNullOrEmpty(i.OfficialRating)).ToDictionary(i => i.Id, i => i.OfficialRating!), [.. titles.SelectMany(t => t.Files).Where(f => Titles.IsPdf(f.Path)).Select(f => f.Id)]);
     }
 
     /// <summary>Every book on the server, whoever may see it.</summary>
@@ -192,6 +193,7 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
     {
         voice = [];
         if (item is AudioBook) { return EpubAudio.TypeOf(item.Path) is null ? null : BookFormat.Audio; }
+        if (Titles.IsPdf(item.Path)) { return BookFormat.Text; }
         if (!item.Path.EndsWith(".epub", StringComparison.OrdinalIgnoreCase)) { return null; }
         try
         {
@@ -224,7 +226,7 @@ public sealed class Shelf(ILibraryManager library, IUserManager users, ILogger<S
 [Authorize]
 public class ShelfController(Shelf shelf, Ratings ratings, ILibraryManager libraryManager, IUserManager userManager, ILogger<ShelfController> logger) : BookController(libraryManager, userManager, logger)
 {
-    /// <summary>For the symbols: { books: { id: [EPUB, audiobook, read-along] } }, with 0 for what does not exist.</summary>
+    /// <summary>For the symbols: { books: { id: [EPUB, audiobook, read-along] }, pdf: [id] }, with 0 for what does not exist. "pdf": which of them are PDFs.</summary>
     [HttpGet("Formats")]
     public async Task<ActionResult> Formats()
     {
@@ -233,9 +235,10 @@ public class ShelfController(Shelf shelf, Ratings ratings, ILibraryManager libra
         Response.Headers.CacheControl = "no-store";
         if (await shelf.Within(userId, TimeSpan.FromSeconds(45)).ConfigureAwait(false) is not { } mine) { return StatusCode(StatusCodes.Status503ServiceUnavailable); } // the browser asks again
         var books = mine.Books.ToDictionary(b => b.Key.ToString("N"), b => b.Value.Select(id => id is { } x ? (object)x.ToString("N") : 0));
+        var pdf = mine.Pdfs.Select(id => id.ToString("N"));
         return User.IsInRole("Administrator")
-            ? new JsonResult(new { books, rated = mine.Rated.ToDictionary(r => r.Key.ToString("N"), r => r.Value), ratings = ratings.Choices.Select(c => new[] { c.Value, c.Means }) }) // they can give a rating on the page of a book
-            : new JsonResult(new { books });
+            ? new JsonResult(new { books, pdf, rated = mine.Rated.ToDictionary(r => r.Key.ToString("N"), r => r.Value), ratings = ratings.Choices.Select(c => new[] { c.Value, c.Means }) }) // they can give a rating on the page of a book
+            : new JsonResult(new { books, pdf });
     }
 }
 

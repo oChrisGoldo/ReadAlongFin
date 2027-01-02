@@ -54,7 +54,7 @@ tells you if something is missing.
 - Reading history and a yearly goal, if you want one.
 
 **In your library**
-- Three symbols under every cover: EPUB, audiobook, read-along. You can see at a glance what you still need.
+- Three symbols under every cover: EPUB (or PDF), audiobook, read-along. You can see at a glance what you still need.
 - One card per book instead of three.
 - Sort by author: you see only the authors, tap one, and get their books series by series. It's in the sort menu.
 - Age ratings for books. Books don't come with one, so a kid's account sees everything. Now you can set them, one at a time or a
@@ -69,6 +69,9 @@ So get both. Make your read-along books with Storyteller, drop them in your Jell
 this does, go [support them](https://opencollective.com/storyteller) too.
 
 Already have EPUB 3 books with Media Overlays from somewhere else? Those work as well.
+
+**Only have a PDF?** That works too. [Turn it into an EPUB first](docs/MAKING-READ-ALONGS.md#from-a-pdf), it's one command. Then
+make the read-along from that.
 
 ## What you need
 
@@ -139,6 +142,7 @@ Uninstall it and the settings go, but what people wrote stays, so it is all ther
 ## What it can't do
 
 - Open books with DRM.
+- Make a read-along from a scanned PDF. Those are just pictures of pages, there is no text in them to light up.
 - Boost the volume on iPhones and iPads.
 - Light up single words when the book only has timing for whole sentences. My [book maker](docs/MAKING-READ-ALONGS.md) adds the words.
 - Light up single words in browsers from before 2023. You still get the sentence.

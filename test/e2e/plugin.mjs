@@ -4,7 +4,7 @@
 //   node test/e2e/plugin.mjs
 import { DEV } from '../../paths.mjs'
 import { createHash, randomBytes } from 'node:crypto'
-import { createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const base = 'http://127.0.0.1:18096'
@@ -200,6 +200,27 @@ await test('workflow status: administrators only, and the setting cannot be poin
         assert(refused.every(x => x === 404), refused.join())
         return `admin 200, other user 403, not signed in 401; ${refused.length} wrong settings refused`
     } finally { await set(cfg.WorkflowStatus ?? '') }
+})
+
+await test('held books: an administrator decides, and only what the workflow offers', async () => {
+    const dir = join(DEV, 'jellyfin-test', 'decide'), box = join(dir, 'decisions'), id = '0123456789ab', cfg = await json('GET', `/Plugins/${PLUGIN}/Configuration`, T)
+    rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'status.json'), JSON.stringify({ at: new Date().toISOString(), making: null, waiting: null, books: [{ id, can: ['approve', 'again', 'reject'], title: 'Held', author: 'A', hours: 1, state: 'held (review)' }, { title: 'Fine', author: 'A', hours: 1, state: 'done' }] }))
+    const other = (await login(creds.reader2.name, creds.reader2.password)).AccessToken, go = async (m, p, t = T) => (await req(m, `/ReadAlongFin/Status/${p}`, t)).status, seen = async () => (await json('GET', '/ReadAlongFin/Status', T)).decided
+    try {
+        await json('POST', `/Plugins/${PLUGIN}/Configuration`, T, { body: { ...cfg, WorkflowStatus: join(dir, 'status.json') } })
+        assert(JSON.stringify(await seen()) === '{}', 'nothing is decided yet')
+        const doors = [await go('POST', `${id}/approve`, other), await go('POST', `${id}/approve`, null), await go('DELETE', id, other)]
+        assert(doors.join() === '403,401,403' && !existsSync(box), doors.join())
+        const wrong = [await go('POST', `${id}/back`), await go('POST', `${id}/delete`), await go('POST', 'aaaaaaaaaaaa/approve'), await go('POST', '0123456789AB/approve'), await go('POST', '0123456789abc/approve'), await go('POST', '..%2F..%2Fstatus/approve'), await go('POST', `${id}%0A/approve`), await go('DELETE', '..%2Fstatus')]
+        assert(wrong.every(c => [400, 404, 409].includes(c)) && wrong[0] === 409 && !existsSync(box), wrong.join())
+        assert(await go('POST', `${id}/approve`) === 204 && JSON.parse(readFileSync(join(box, `${id}.json`))).action === 'approve' && (await seen())[id] === 'approve', 'approve')
+        assert(await go('POST', `${id}/reject`) === 204 && (await seen())[id] === 'reject' && readdirSync(box).length === 1, 'another decision takes its place')
+        assert(await go('DELETE', id) === 204 && !(await seen())[id] && !readdirSync(box).length && await go('DELETE', id) === 204, 'taken back')
+        writeFileSync(join(box, `${id}.json`), '{"act'); writeFileSync(join(box, 'notes.json'), '{"action":"approve"}'); assert((await req('GET', '/ReadAlongFin/Status', T)).status === 200, 'half a decision')
+        rmSync(box, { recursive: true }); writeFileSync(box, 'in the way'); assert(await go('POST', `${id}/approve`) === 503, 'a folder that cannot be written must be said')
+        return `${doors.length + wrong.length} refused`
+    } finally { await json('POST', `/Plugins/${PLUGIN}/Configuration`, T, { body: cfg }); rmSync(dir, { recursive: true, force: true }) }
 })
 
 writeFileSync(join(DEV, 'logs\\e2e-plugin.json'), JSON.stringify(results, null, 1))

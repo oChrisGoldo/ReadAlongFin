@@ -51,6 +51,9 @@ public static partial class Titles
     [GeneratedRegex(@"\s*\[(?:[A-Z0-9]{10}|\d{13}|NOREALASIN)\]\s*$")]
     private static partial Regex Tail();
 
+    /// <summary>A PDF can stand for the EPUB of a book, but only by its own name: shops put one with maps and tables into the folder of a recording.</summary>
+    public static bool IsPdf(string path) => path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+
     public static List<Title> Group(IEnumerable<BookFile> files)
     {
         var all = files.ToList();
@@ -79,8 +82,17 @@ public static partial class Titles
         }
 
         // the best kind first: an EPUB may have to find a book that exists only as a read-along
-        foreach (var f in all.Where(f => f.Format != BookFormat.Audio).OrderByDescending(f => (int)f.Format))
+        foreach (var f in all.Where(f => f.Format != BookFormat.Audio).OrderByDescending(f => (int)f.Format).ThenBy(f => IsPdf(f.Path)))
         {
+            if (IsPdf(f.Path))
+            {
+                // one that belongs to nothing stays what it was: a file that Jellyfin opens by itself
+                var near = byFolder.GetValueOrDefault(f.Folder) ?? byFolder.GetValueOrDefault(Beside(f.Path));
+                var same = byName.GetValueOrDefault(Plain(f.Name));
+                if ((near is not null && same?.Contains(near) == true ? near : same?.FirstOrDefault(x => SameAuthor(x, f))) is { } book) { Put(book, f); }
+                continue;
+            }
+
             var t = f.Voice.Select(v => byPath.GetValueOrDefault(v)).FirstOrDefault(x => x is not null)
                 ?? byFolder.GetValueOrDefault(f.Folder) ?? byFolder.GetValueOrDefault(Beside(f.Path))
                 ?? (NumberOf(f.Folder) is { Length: > 0 } n ? byNumber.GetValueOrDefault(n) : null)

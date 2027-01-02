@@ -209,6 +209,17 @@ try {
         }
         assert(!errors.length, errors)
     })
+    await test('a PDF stands where an EPUB would, and is named so; one that belongs to nothing is left alone', async () => {
+        const files = ['Text/Ann Author/Third Time/Third Time.pdf', 'Text/Ben Binder/Only Words/Only Words.pdf', 'Text/Dan Drawer/Lonely Map/Lonely Map.pdf'].map(p => put(p, '%PDF-1.4\n%%EOF')), again = () => call('POST', `/Items/${lib}/Refresh?recursive=true&metadataRefreshMode=Default&imageRefreshMode=Default`, T)
+        try {
+            await again(); let now; for (let i = 0; i < 80; i++) { now = await all(); if (now.TotalRecordCount === COUNT + 3) break; await sleep(500) } assert(now.TotalRecordCount === COUNT + 3, now.TotalRecordCount); await sleep(3500)
+            const [time, words, map] = files.map(f => now.Items.find(i => i.Path === f)), r = await json('GET', '/ReadAlongFin/Formats', T)
+            assert(r.books[F.au3.Id].join() === `${time.Id},${F.au3.Id},0` && r.pdf.includes(time.Id), r.books[F.au3.Id]); assert(r.books[F.words.Id][0] === F.words.Id && r.books[words.Id][0] === words.Id, 'the EPUB comes first'); assert(!r.books[map.Id] && !r.pdf.includes(map.Id), 'the map')
+            const web = await all('', { as: WEB }); assert(web.TotalRecordCount === shown.length + 1 && web.Items.some(i => i.Id === map.Id) && !web.Items.some(i => [time.Id, words.Id].includes(i.Id)), web.Items.map(i => i.Name))
+            await page.goto('about:blank'); await go(books, `${PAGE} .graFormats`); await sleep(500); const c = await cards(); assert(c.find(x => x.id === F.au3.Id).says === 'PDF · Audiobook · No read-along yet' && c.find(x => x.id === map.Id).n === 0, c)
+            await go(`#/details?id=${F.au3.Id}&serverId=${admin.ServerId}`, `${PAGE} .graVersions`); await page.waitForFunction(p => document.querySelector(`${p} .graVersions > a`)?.textContent.trim() === 'PDF', PAGE, { timeout: 15000 })
+        } finally { for (const f of files) rmSync(f, { force: true }); await again(); for (let i = 0; i < 60 && (await all()).TotalRecordCount !== COUNT; i++) await sleep(500); await sleep(3500) }
+    })
     await test('switched off: no symbols, every file has its card again, without a restart', async () => {
         await config({ OneCard: false }); assert((await all('', { as: WEB })).TotalRecordCount === COUNT, 'one card'); await config({ Formats: false }); assert((await call('GET', '/ReadAlongFin/Formats', T)).status === 404)
         await go('#/home'); await page.reload(); await go(books, `${PAGE} .card[data-type="AudioBook"]`); await sleep(1200); assert(await page.locator('.graFormats').count() === 0); await config({ Formats: true, OneCard: true }); await page.reload(); await page.waitForSelector(`${PAGE} .graFormats`)

@@ -1,4 +1,4 @@
-// Read-along workflow: pair an ebook with its audiobook, align them with Storyteller, slim the
+// Read-along workflow: pair an ebook (an EPUB or a PDF) with its audiobook, align them with Storyteller, slim the
 // result, verify it, publish it to a Jellyfin book library.
 //
 //   node pipeline/readalong.mjs scan   [--config file]            what is ready, what is missing
@@ -17,21 +17,26 @@
 //   node pipeline/readalong.mjs publish --from <folder> [--only <text>]
 //                                                 puts what "words --to" and "who --to" made into the library
 //   node pipeline/readalong.mjs verify <read-along.epub>
-//   node pipeline/readalong.mjs accept --only <text>              publish a book that was held for review
+//   node pipeline/readalong.mjs accept | reject | again | back --only <text>
+//                                                 decide about a book that was held: publish it as it is, leave it out from now on,
+//                                                 make it once more with the next run, or take the decision back. The plugin's page has buttons
+//                                                 for the same; they arrive as files in the folder "decisions"
+//   node pipeline/readalong.mjs pdf <book.pdf> [<book.epub>]      makes an EPUB with the text and the chapters of a PDF; needs no config file
 //
 // Originals are only ever read. The published EPUB holds text and timings; the narration stays in
 // the original audiobook file and is streamed from there by the plugin, so no
 // second copy of the audio exists. Everything runs on this PC, at below-normal priority.
 import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream, existsSync, mkdirSync, openAsBlob, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, appendFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, openAsBlob, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, utimesSync, writeFileSync, appendFileSync } from 'node:fs'
 import { constants, setPriority } from 'node:os'
 import { basename, dirname, extname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BlobReader, TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter, configure } from '@zip.js/zip.js'
 import { DOMParser } from '@xmldom/xmldom'
 import { buildTimeline, resolvePath } from '../src/timeline.js'
-import { best, clean, similarity, rateLength } from './match.js'
+import { best, clean, pdfScore, rateLength } from './match.js'
+import { describePdf, isScan, readPdf, toEpub } from './pdf.js'
 import { placeOf, settle } from './starts.js'
 import { chapterWords } from './words.js'
 import { addChapter, askModel, namesOf, pieces } from './who.js'
@@ -43,7 +48,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const [command, ...rest] = process.argv.slice(2)
 const flag = n => rest.includes(`--${n}`)
 const arg = (n, d) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : d }
-const cfg = JSON.parse(readFileSync(arg('config', join(here, 'config.json')), 'utf8'))
+const cfg = command === 'pdf' ? { work: '' } : JSON.parse(readFileSync(arg('config', join(here, 'config.json')), 'utf8'))
 const AUDIO = new Set(['.m4b', '.m4a', '.mp3', '.mp4', '.ogg', '.opus', '.flac', '.aac'])
 const MAP = 'META-INF/readalongfin.json', MAP_WAS = 'META-INF/gold-readalong.json' // in books made before 0.11
 const PASS = 0.9, REVIEW = 0.8
@@ -71,6 +76,7 @@ function adopt(b) {
 }
 
 // ---------------------------------------------------------------- reading
+const isPdf = f => /\.pdf$/i.test(f), isEbook = f => /\.(?:epub|pdf)$/i.test(f)
 function* folders(dir) {
     const entries = readdirSync(dir, { withFileTypes: true })
     yield { dir, files: entries.filter(e => e.isFile()).map(e => e.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }
@@ -122,14 +128,16 @@ async function scan() {
         if (cache[key]?.stamp !== stamp) cache[key] = { stamp, since: Date.now(), value: await fn().catch(e => ({ error: String(e.message ?? e) })) }
         return cache[key].value
     }
-    const describe = file => remember(file, 'epub', async () => {
+    // of a PDF only what it says about itself; its pages are read once it is the right one
+    const describe = file => isPdf(file) ? remember(file, 'pdf', async () => ({ ...await describePdf(readFileSync(file)), pdf: true })) : remember(file, 'epub', async () => {
         const e = await openEpub(file)
         try { return { title: e.title, authors: e.authors, locked: e.locked, readalong: e.opf.includes('media-overlay='), words: e.locked ? 0 : await wordCount(e) } }
         finally { await e.reader.close() }
     })
+    const textIn = file => remember(file, 'pdf-text', async () => { const { pages, words } = await readPdf(readFileSync(file)); return { pages, words } })
     const aside = f => (cfg.skip ?? []).find(w => basename(f).toLowerCase().includes(w.toLowerCase()))
     const loose = []
-    for (const root of (cfg.ebooks ?? []).filter(existsSync)) for (const { dir, files } of folders(root)) for (const f of files) if (/\.epub$/i.test(f) && !aside(f)) loose.push(join(dir, f))
+    for (const root of (cfg.ebooks ?? []).filter(existsSync)) for (const { dir, files } of folders(root)) for (const f of files) if (isEbook(f) && !aside(f)) loose.push(join(dir, f))
     const books = []
     for (const root of cfg.audiobooks) for (const { dir, files } of folders(root)) {
         const audio = files.filter(f => AUDIO.has(extname(f).toLowerCase())).map(f => join(dir, f))
@@ -145,20 +153,32 @@ async function scan() {
             since: Math.max(...audio.map(a => cache[`audio|${a}`].since)), // when these files were first seen like this
         }
         // an ebook in the same folder is the strongest hint; otherwise search the ebook folders
-        const beside = files.filter(f => /\.epub$/i.test(f)).map(f => join(dir, f)), near = beside.filter(f => !aside(f))
-        const options = []
-        for (const f of near.length ? near : loose) { const e = await describe(f); if (!e.error && !e.readalong) options.push({ file: f, ...e, score: best(book, e) }) }
-        options.sort((a, b) => b.score - a.score)
+        const beside = files.filter(isEbook).map(f => join(dir, f)), near = beside.filter(f => !aside(f)), sure = near.some(f => !isPdf(f))
+        let options = []
+        for (const f of sure ? near : [...near, ...loose]) {
+            const e = await describe(f), here = near.includes(f)
+            if (e.error || e.readalong) continue
+            const o = { file: f, ...e, score: e.pdf ? pdfScore(book, e, f, here) : best(book, e), enough: here ? 0.5 : 0.75 }
+            // shops put a PDF with maps and tables beside many recordings, under the name of the book: that is not its text
+            if (e.pdf && here && o.score >= o.enough) { const t = e.locked ? { error: 'locked' } : await textIn(f); if (t.error || isScan(t) || !rateLength(t.words, book.seconds).ok) continue }
+            options.push(o)
+        }
+        const fits = o => o.score >= o.enough
+        if (options.some(o => !o.pdf && fits(o))) options = options.filter(o => !o.pdf) // an EPUB knows its paragraphs and chapters; in a PDF they have to be guessed
+        options.sort((a, b) => fits(b) - fits(a) || b.score - a.score)
         const top = options[0]
-        const clear = top && top.score >= (near.length ? 0.5 : 0.75)
+        const clear = top && fits(top)
         if (!clear && beside.length > near.length) book.state = `ebook set aside: its file name contains "${aside(beside[0])}"`
-        else if (!clear) book.state = near.length && top ? 'check: ebook in this folder looks like another book' : 'needs ebook'
+        else if (!clear) book.state = sure && top ? 'check: ebook in this folder looks like another book' : 'needs ebook'
         else {
             book.epub = top.file; book.score = top.score; book.ebookTitle = top.title
-            book.since = Math.max(book.since, cache[`epub|${top.file}`].since)
-            const length = rateLength(top.words, book.seconds)
+            book.since = Math.max(book.since, cache[`${top.pdf ? 'pdf' : 'epub'}|${top.file}`].since)
+            const pages = top.pdf && !top.locked ? await textIn(top.file) : null
+            const length = rateLength(pages ? pages.words : top.words, book.seconds)
             book.wpm = length.wpm
-            book.state = top.locked ? 'ebook is DRM-protected'
+            book.state = top.locked ? top.pdf ? 'ebook is a PDF with a password' : 'ebook is DRM-protected'
+                : pages?.error ? `ebook: ${pages.error}`
+                : pages && isScan(pages) ? 'ebook is a scanned PDF: pictures of pages, without text in them'
                 : options[1] && options[1].score > top.score - 0.05 ? 'check: two ebooks fit equally well'
                 : length.ok ? 'ready' : `check: ${length.why}`
         }
@@ -167,18 +187,19 @@ async function scan() {
             const made = await remember(target, 'made', async () => { const e = await openEpub(target); try { return JSON.parse(await e.text(MAP)) } finally { await e.reader.close() } })
             const moved = Object.values(made.audio ?? {}).find(a => { const f = join(root, a.file); return !existsSync(f) || statSync(f).size !== a.bytes })
             if (!book.epub) book.state = moved ? 'needs ebook' : 'done'
-            else if (book.state === 'ready' && !moved && made.made?.ebookSha256 === await remember(book.epub, 'sha256', () => hashFile(book.epub))) book.state = 'done'
+            else if (/^(?:ready|check)/.test(book.state) && !moved && made.made?.ebookSha256 === await remember(book.epub, 'sha256', () => hashFile(book.epub))) book.state = 'done'
         }
-        if (book.state === 'ready') {
-            adopt(book)
-            const before = readJson(reportFile(book))
-            if (before && before.verdict !== 'pass' && before.stamp === stampOf(book)) book.state = `held (${before.verdict}): ${before.problems?.[0] ?? `${Math.round(before.coverage * 100)}% matched`}`
+        if (book.epub && /^(?:ready|check)/.test(book.state)) {
+            const before = reportOf(book) // of exactly these files: other ones are a new book
+            if (before?.decision === 'reject') book.state = 'rejected'
+            else if (before?.decision === 'again') { book.state = 'ready'; book.wanted = true }
+            else if (book.state === 'ready' && before?.verdict && before.verdict !== 'pass') book.state = `held (${before.verdict}): ${before.problems?.[0] ?? `${Math.round(before.coverage * 100)}% matched`}`
         }
         books.push(book)
     }
     // two recordings with the same author and title would overwrite each other's read-along
     const taken = new Map()
-    for (const b of books) { const t = published(b).toLowerCase(); if (taken.has(t)) for (const x of [b, taken.get(t)]) { if (x.epub && x.state !== 'done') x.state = 'check: two audiobooks have this author and title' } else taken.set(t, b) }
+    for (const b of books) { if (b.state === 'rejected') continue; const t = published(b).toLowerCase(); if (taken.has(t)) for (const x of [b, taken.get(t)]) { if (x.epub && x.state !== 'done') { x.state = 'check: two audiobooks have this author and title'; x.twin = true } } else taken.set(t, b) }
     writeJson(cacheFile, cache)
     return books
 }
@@ -191,14 +212,71 @@ function publish(small, to) {
     for (let i = 0; ; i++) try { return renameSync(`${to}.partial`, to) } catch (e) { if (i > 20) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500) } // someone is reading the old one
 }
 
+// ---------------------------------------------------------------- held books: somebody has to decide
+const slimOf = b => join(workFolder(b), 'slim.epub'), idOf = b => createHash('sha1').update(relative(b.root, b.dir).split(sep).join('/')).digest('hex').slice(0, 12)
+/** The report of a book, if it is about the files that are there now. */
+function reportOf(b) { adopt(b); const r = readJson(reportFile(b)); return r && b.epub && r.stamp === stampOf(b) ? r : null }
+const broken = r => (r?.problems ?? []).some(p => /^(?:\d+ timings (?:point|run)|no narration)/.test(p)) // then the reader could not follow it
+/** What can be decided about a book now. The plugin's page shows a button for each. */
+function choices(b) {
+    const r = reportOf(b)
+    if (b.state.startsWith('held')) return [...existsSync(slimOf(b)) && !broken(r) ? ['approve'] : [], 'again', 'reject']
+    if (b.state.startsWith('check') && b.epub) return b.twin ? ['reject'] : ['again', 'reject']
+    return b.state === 'rejected' || b.state === 'done' && r?.approved ? ['back'] : []
+}
+async function decide(b, action) {
+    if (!choices(b).includes(action)) return 'this cannot be decided any more'
+    const { decision, approved, ...r } = reportOf(b) ?? { title: b.title, author: b.author }, small = slimOf(b), to = published(b)
+    const keep = more => { mkdirSync(join(cfg.work, 'reports'), { recursive: true }); writeJson(reportFile(b), { ...r, ...more, stamp: stampOf(b) }, 1) }
+    if (action === 'approve') {
+        const v = await verify(small, { audioSeconds: b.seconds })
+        if (broken(v)) return 'the timings are wrong, not published'
+        publish(small, to); keep({ approved: new Date().toISOString() })
+        rmSync(workFolder(b), { recursive: true, force: true })
+        return `published ${to}`
+    }
+    if (action === 'back' && approved) { // out of the library, and waiting for a decision again
+        mkdirSync(workFolder(b), { recursive: true }); writeFileSync(small, readFileSync(to)); rmSync(to)
+        for (const d of [dirname(to), dirname(dirname(to))]) try { rmdirSync(d) } catch { break } // only when nothing else is in there
+    }
+    keep(action === 'back' ? {} : { decision: action })
+    return { reject: 'left out from now on', again: 'will be made again', back: 'waits for a decision again' }[action]
+}
+const decisions = () => { try { return readdirSync(join(cfg.work, 'decisions')).filter(f => /^[\da-f]{12}\.json$/.test(f)) } catch { return [] } }
+/** What was pressed on the plugin's page since the last look. @returns how many there were */
+async function decideAll(books) {
+    const list = decisions()
+    for (const f of list) {
+        const d = readJson(join(cfg.work, 'decisions', f)), b = books.find(b => `${idOf(b)}.json` === f)
+        if (b && d?.action) console.log(`${b.title}: ${d.action}: ${await decide(b, d.action).catch(e => e.message)}`)
+        rmSync(join(cfg.work, 'decisions', f), { force: true })
+    }
+    return list.length
+}
+
 // ---------------------------------------------------------------- aligning
+/** The cover of the recording, for a book that was made from a PDF. */
+function coverOf(book) {
+    for (const n of ['cover.jpg', 'folder.jpg', 'cover.png']) if (existsSync(join(book.dir, n))) return readFileSync(join(book.dir, n))
+    try {
+        const bytes = execFileSync(join(dirname(cfg.ffprobe), basename(cfg.ffprobe).replace('ffprobe', 'ffmpeg')), ['-v', 'error', '-i', book.audio[0], '-an', '-map', '0:v:0', '-frames:v', '1', '-c', 'copy', '-f', 'image2pipe', '-'], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
+        return bytes[0] === 0xff || bytes[0] === 0x89 ? bytes : undefined
+    } catch { return undefined }
+}
+/** The ebook as an EPUB. */
+async function asEpub(book, work) {
+    if (!isPdf(book.epub)) return book.epub
+    const out = join(work, 'from-pdf.epub')
+    if (!existsSync(out)) writeFileSync(out, await toEpub(await readPdf(readFileSync(book.epub)), { title: book.title, author: book.author, cover: coverOf(book), id: `readalongfin-pdf-${idOf(book)}` }))
+    return out
+}
 /**
  * Long text that nobody reads aloud, in the same file as the last chapter, makes Storyteller lose
  * the narration of the ending: it has to fit every sentence of the file into the audio that is
  * left. Project Gutenberg books carry several pages of licence there, so align a copy without it.
  */
-async function prepare(book, work) {
-    const epub = await openEpub(book.epub), changed = new Map()
+async function prepare(file, work) {
+    const epub = await openEpub(file), changed = new Map()
     for (const { href } of manifest(epub).spine) {
         const html = await epub.text(href) ?? ''
         if (!/id\s*=\s*["']pg-(?:header|footer)["']/.test(html)) continue
@@ -206,7 +284,7 @@ async function prepare(book, work) {
         // a page that held nothing but the licence has to stay a valid page
         changed.set(href, /<(p|h\d|img|div|section)\b/.test(kept.replace(/^[\s\S]*?<body[^>]*>/, '')) ? kept : kept.replace(/<\/body>/, '<p></p></body>'))
     }
-    if (!changed.size) { await epub.reader.close(); return book.epub }
+    if (!changed.size) { await epub.reader.close(); return file }
     const zip = new ZipWriter(new Uint8ArrayWriter(), { extendedTimestamp: false })
     await zip.add('mimetype', new TextReader('application/epub+zip'), { level: 0, dataDescriptor: false })
     for (const e of epub.entries) if (e.filename !== 'mimetype')
@@ -243,7 +321,7 @@ async function align(book, work, { words = false } = {}) {
     appendFileSync(log, '')
     const temp = join(work, 'temp') // Storyteller leaves its temporary files behind: give it a place that goes with the book
     mkdirSync(temp, { recursive: true })
-    const language = (await openEpub(book.epub)).language, epub = await prepare(book, work)
+    const text = await asEpub(book, work), language = (await openEpub(text)).language, epub = await prepare(text, work)
     await run(process.execPath, [cfg.stalign, '--ctc', '--audiobook', book.dir, '--epub', epub, '--output', out,
         '--emissions', join(work, 'emissions'), '--markedup', join(work, words ? 'words-markedup.epub' : 'markedup.epub'), ...words ? ['--granularity', 'word'] : [], '--language', language.length === 2 ? { en: 'en-US' }[language] ?? language : language,
         '--autoupgrade', '--gap-seconds', '4', '--no-progress', '--log-level', 'info', '--time'], log,
@@ -535,15 +613,17 @@ function cardBusy() {
 }
 function writeStatus(books, now = {}) {
     const report = b => { adopt(b); return readJson(reportFile(b)) }
-    const list = books.map(b => { const r = b.state === 'done' || b.state.startsWith('held') ? report(b) : null
-        return { title: b.title, author: b.author, series: b.series, part: b.part, hours: +(b.seconds / 3600).toFixed(1), state: b.state, matched: r?.coverage, made: r?.at } })
+    const list = books.map(b => { const held = b.state.startsWith('held'), r = b.state === 'done' || held ? report(b) : null, can = choices(b)
+        return { ...can.length ? { id: idOf(b), can } : {}, ...held ? { why: r?.problems } : {}, ...b.epub && isPdf(b.epub) ? { pdf: true } : {}, ...r?.approved ? { approved: r.approved } : {}, title: b.title, author: b.author, series: b.series, part: b.part, hours: +(b.seconds / 3600).toFixed(1), state: b.state, matched: r?.coverage, made: r?.at } })
     const out = join(cfg.work, 'status.json')
     writeJson(out, { at: new Date().toISOString(), making: now.making ?? null, waiting: now.waiting ?? null, books: list })
 }
+/** For a command that is done: unless a running job keeps it up to date. */
+function tellStatus(books) { const lock = takeLock(); if (lock) { writeStatus(books); rmSync(lock, { force: true }) } }
 /** Align, slim, check and publish one book. Returns pass, review, fail or error. */
 async function makeOne(b) {
     const work = workFolder(b), t0 = Date.now()
-    const tidy = () => { for (const big of ['full.epub', 'words.epub', 'words-markedup.epub', 'emissions', 'prepared.epub', 'temp']) if (!flag('keep')) rmSync(join(work, big), { recursive: true, force: true }) }
+    const tidy = () => { for (const big of ['full.epub', 'from-pdf.epub', 'words.epub', 'words-markedup.epub', 'emissions', 'prepared.epub', 'temp']) if (!flag('keep')) rmSync(join(work, big), { recursive: true, force: true }) }
     rmSync(work, { recursive: true, force: true }); mkdirSync(work, { recursive: true })
     try {
         const full = await align(b, work)
@@ -554,7 +634,7 @@ async function makeOne(b) {
         const words = await align(b, work, { words: true }).then(marked => addWords(small, marked, small)).catch(e => ({ why: String(e.message) })) // the same
         const who = await addWho(small, small, join(work, 'who.json')).catch(e => ({ why: String(e.message) })) // the same
         const v = await verify(small, { audioSeconds: b.seconds })
-        const report = { starts, words, who, title: b.title, author: b.author, hours: +(b.seconds / 3600).toFixed(2), minutes: +((Date.now() - t0) / 60000).toFixed(1), epubMB: +(s.bytes / 1e6).toFixed(1), audioMB: +(b.bytes / 1e6).toFixed(0), ...v }
+        const report = { ...isPdf(b.epub) ? { pdf: true } : {}, starts, words, who, title: b.title, author: b.author, hours: +(b.seconds / 3600).toFixed(2), minutes: +((Date.now() - t0) / 60000).toFixed(1), epubMB: +(s.bytes / 1e6).toFixed(1), audioMB: +(b.bytes / 1e6).toFixed(0), ...v }
         note(b, report)
         if (v.verdict === 'pass') {
             publish(small, published(b))
@@ -576,23 +656,26 @@ if (command === 'scan') {
     for (const [state, list] of Object.entries(groups)) console.log(`  ${String(list.length).padStart(4)}  ${state}`)
     for (const b of books) if (b.state !== 'needs ebook' && !flag('quiet')) console.log(`- ${b.title} (${hours(b.seconds)}): ${b.state}${b.wpm ? `, ${b.wpm} words/min, match ${b.score.toFixed(2)}` : ''}`)
     writeJson(join(cfg.work, 'scan.json'), books, 1)
-    const lock = takeLock()
-    if (lock) { writeStatus(books); rmSync(lock, { force: true }) } // otherwise the running job keeps it up to date
+    tellStatus(books)
 } else if (command === 'verify') {
     const r = await verify(rest[0])
     console.log(JSON.stringify(r, null, 1))
     process.exit(r.verdict === 'fail' ? 1 : 0)
-} else if (command === 'accept') {
+} else if (command === 'pdf') {
+    const [file, out = file?.replace(/\.pdf$/i, '') + '.epub'] = rest.filter(x => !x.startsWith('--'))
+    if (!file) throw new Error('say which PDF: pdf <book.pdf> [<book.epub>]')
+    const b = await readPdf(readFileSync(file))
+    if (b.locked || !b.words || isScan(b)) { console.log(b.locked ? 'this PDF asks for a password' : 'this PDF is a scan: pictures of pages, without text in them. A program for text recognition (OCR) can add the text.'); process.exit(1) }
+    const [author, title] = / - /.test(basename(file)) && !b.title ? basename(file, extname(file)).split(/ - (.*)/s) : []
+    writeFileSync(out, await toEpub(b, { title: b.title || title || basename(file, extname(file)), author: b.authors[0] || author }))
+    console.log(`${b.pages} pages, ${b.words} words, ${b.chapters.length} chapters: ${out}\n  ${b.chapters.map(c => c.title || '(beginning)').join('\n  ')}`)
+} else if (['accept', 'reject', 'again', 'back'].includes(command)) {
     const only = arg('only', '').toLowerCase()
     if (!only) throw new Error('say which book with --only <text>')
-    for (const b of (await scan()).filter(b => b.epub && b.title.toLowerCase().includes(only))) {
-        const small = join(workFolder(b), 'slim.epub'), to = published(b)
-        if (!existsSync(small)) { console.log(`${b.title}: nothing is waiting for review`); continue }
-        if ((await verify(small, { audioSeconds: b.seconds })).verdict === 'fail') { console.log(`${b.title}: the timings are wrong, not published`); continue }
-        publish(small, to)
-        rmSync(workFolder(b), { recursive: true, force: true })
-        console.log(`published ${to}`)
-    }
+    const action = command === 'accept' ? 'approve' : command, list = (await scan()).filter(b => choices(b).includes(action) && b.title.toLowerCase().includes(only))
+    if (!list.length) console.log('no such book is waiting for that')
+    for (const b of list) console.log(`${b.title}: ${await decide(b, action)}`)
+    if (list.length) tellStatus(await scan())
 } else if (command === 'make') {
     const only = arg('only', '').toLowerCase()
     if (!only && !flag('all')) throw new Error('say which book with --only <text>, or --all')
@@ -600,7 +683,7 @@ if (command === 'scan') {
     if (!lock) throw new Error('another run is still busy')
     let bad = 0
     try {
-        const queue = (await scan()).filter(b => (b.state === 'ready' || only && b.state.startsWith('held')) && b.title.toLowerCase().includes(only)).slice(0, +arg('limit', 1000))
+        const queue = (await scan()).filter(b => (b.state === 'ready' || only && /^(?:held|rejected)/.test(b.state)) && b.title.toLowerCase().includes(only)).slice(0, +arg('limit', 1000))
         console.log(queue.length ? `${queue.length} to make` : 'nothing to do')
         for (const b of queue) if (await makeOne(b) !== 'pass') bad++
         writeStatus(await scan())
@@ -610,17 +693,22 @@ if (command === 'scan') {
     const lock = takeLock()
     if (!lock) process.exit(0) // the previous run is still working
     try {
-        let books = await scan(), waiting = null, tried = new Set()
+        const look = async () => { const books = await scan(); return await decideAll(books) ? scan() : books } // what was decided on the plugin's page comes first
+        let books = await look(), waiting = null, tried = new Set()
         for (let n = +arg('limit', 6); n > 0; n--) {
             // files that arrived in the last two minutes may still be copying
-            const b = books.find(b => b.state === 'ready' && !tried.has(b.dir) && Date.now() - b.since > (cfg.settleSeconds ?? 120) * 1000)
+            const ready = books.filter(b => b.state === 'ready' && !tried.has(b.dir) && (b.wanted || Date.now() - b.since > (cfg.settleSeconds ?? 120) * 1000)), b = ready.find(b => b.wanted) ?? ready[0]
             if (!b) break
             waiting = cardBusy()
             if (waiting) break
             tried.add(b.dir)
-            writeStatus(books, { making: { title: b.title, author: b.author, hours: +(b.seconds / 3600).toFixed(1), since: new Date().toISOString() } })
-            await makeOne(b)
-            books = await scan()
+            const making = { title: b.title, author: b.author, hours: +(b.seconds / 3600).toFixed(1), since: new Date().toISOString() }
+            writeStatus(books, { making })
+            // a long book takes an hour: nobody has to wait for that with another one
+            let busy = null
+            const ear = setInterval(() => { if (!busy && decisions().length) busy = look().then(list => { books = list; writeStatus(books, { making }) }).catch(() => { }).finally(() => { busy = null }) }, 10000)
+            try { await makeOne(b) } finally { clearInterval(ear); await busy }
+            books = await look()
         }
         writeStatus(books, { waiting })
     } finally { rmSync(lock, { force: true }) }
@@ -738,4 +826,4 @@ if (command === 'scan') {
             console.log(`relabelled ${b.title}`)
         } else await epub.reader.close()
     }
-} else console.log('commands: scan | make | auto | accept | starts | words | who | publish | relabel | verify')
+} else console.log('commands: scan | make | auto | accept | reject | again | back | pdf | starts | words | who | publish | relabel | verify')

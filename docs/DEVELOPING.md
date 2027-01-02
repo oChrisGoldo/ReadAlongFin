@@ -13,7 +13,7 @@ Two parts:
 1. **Server plugin** (`plugin/`, one DLL). Adds the reader to Jellyfin's web client in memory, through the
    [File Transformation](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation) plugin; streams narration out of the original audiobook file.
    No Jellyfin file is changed.
-2. **Book maker** (`pipeline/`), optional. Pairs an EPUB with its audiobook, aligns them with Storyteller on your PC,
+2. **Book maker** (`pipeline/`), optional. Pairs an EPUB or a PDF with its audiobook, aligns them with Storyteller on your PC,
    checks the result, and publishes a small EPUB (text and timings, about 1 MB) into a Jellyfin book library.
 
 ## The book maker
@@ -21,14 +21,22 @@ Two parts:
 How to set it up is in [Making read-alongs](MAKING-READ-ALONGS.md). A folder of books looks like this:
 
     D:\Books\Audiobooks                         the audiobooks (Author\Title or Author\Series\Title)
-    D:\Books\Ebooks                             EPUBs, or put them beside their audiobook
+    D:\Books\Ebooks                             EPUBs and PDFs, or put them beside their audiobook
     D:\Books\Read-Along                         finished read-alongs: a Jellyfin library, written by the book maker
 
 `auto` is for a scheduled task that runs every few minutes: it waits until files have stopped changing for 2 minutes, then aligns,
 checks and publishes. It waits while the graphics card converts a stream or has less than 4.2 GB free.
 
 - `pass`: 90% or more of the sentences matched and no problems. Published; Jellyfin lists it after about a minute.
-- `held`: not published; the reason is in work\reports and in status.json. Not tried again until a file changes.
+- `held`: not published; the reason is in work\reports and in status.json. Not tried again until a file changes, or somebody decides.
+- **Decisions** (since 0.12). status.json names for every book what can be decided (`id`, `can`). The plugin's page shows a button for each
+  and leaves the answer as `work\decisions\<id>.json` (`plugin/ReadAlongController.cs`, administrators only; it writes nothing else, and only what `can`
+  offers). The book maker reads and deletes them with every look, also while it makes another book. So the two never talk to each
+  other directly, and may run on different machines that share the folder.
+- **PDFs** (`pipeline/pdf.js`, since 0.12). pdf.js gives letters and places; lines, paragraphs, headings and chapters are worked out from sizes,
+  indents and distances. Measured on one book in six layouts (paperback with drop caps and footnotes, two columns, a web page, a manuscript
+  and so on): 99.98% of the words in the right order, 97 to 99% of the paragraphs exactly as in the original. The PDF read-along of *The Happy Prince* has 97.8% of
+  its sentences matched. `node test\e2e\pipeline-pdf.mjs` does all of it on the graphics card, `node test\e2e\decide.mjs` presses the buttons.
 - A changed EPUB or audiobook file makes the book again. Originals are only read.
 - About 23 seconds of graphics-card time per hour of audio.
 - **Where chapters begin** (`pipeline/starts.js`, `pipeline/hear.py`, since 0.8.3). Recordings say things that are not in the
@@ -39,7 +47,7 @@ checks and publishes. It waits while the graphics card converts a stream or has 
   work\before-starts. Needs `hear` in config.json. Without it nothing else changes.
 - Jellyfin does not watch a library folder that is empty. If Read-Along was ever emptied, run a library scan once.
 
-Config keys: `audiobooks[]`, `ebooks[]`, `skip[]` (words in EPUB file names to leave out), `library`, `work`,
+Config keys: `audiobooks[]`, `ebooks[]`, `skip[]` (words in ebook file names to leave out), `library`, `work`,
 `ffprobe`, `stalign`, `hear` (python.exe with faster-whisper), `ai` (`url` of an Ollama server, `model`, and `via`, a Docker container that can reach it), `freeCardMB`, `waitForStreams`, `settleSeconds`.
 
 ## Listening, notes, search (since 0.5.0)

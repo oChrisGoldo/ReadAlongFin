@@ -1,4 +1,4 @@
-# Builds everything, puts it on the isolated test server and runs every suite, one after the other (about 20 minutes).
+# Builds everything, puts it on the isolated test server and runs every suite, one after the other (about 35 minutes).
 #   powershell -ExecutionPolicy Bypass -File tools\test-all.ps1                     everything
 #   powershell -ExecutionPolicy Bypass -File tools\test-all.ps1 -Only unit,history  only these
 #   powershell -ExecutionPolicy Bypass -File tools\test-all.ps1 -NoBuild            with what is built already
@@ -28,6 +28,8 @@ $suites = [ordered]@{
   history     = 'node test\e2e\history.mjs'
   marks       = 'node test\e2e\marks.mjs'
   plugin      = 'node test\e2e\plugin.mjs'
+  decide      = 'node test\e2e\decide.mjs'
+  pdf         = 'node test\e2e\pipeline-pdf.mjs'
   shelf       = 'node test\e2e\shelf.mjs'
   authors     = 'node test\e2e\authors.mjs'
   audiobooks  = 'node test\e2e\audiobooks.mjs'

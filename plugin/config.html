@@ -60,7 +60,7 @@
           <div class="inputContainer">
             <label class="inputLabel" for="graStatus">Status file of the book maker</label>
             <input is="emby-input" type="text" id="graStatus" />
-            <div class="fieldDescription">The full path of its status.json. This page then lists what it has made, what it is making, and which audiobooks still need an EPUB.</div>
+            <div class="fieldDescription">The full path of its status.json. This page then lists what it has made, what it is making, and which audiobooks still need an EPUB or a PDF, and you decide here about the books it holds back.</div>
           </div>
         </details>
         <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
@@ -81,10 +81,12 @@
       // every book title goes in as text, never as markup
       function el(tag, text, css) { var e = document.createElement(tag); if (text) e.textContent = text; if (css) e.style.cssText = css; return e; }
       function name(b) { return b.title + (b.series && b.series !== b.title ? ' (' + b.series + (b.part ? ' ' + b.part : '') + ')' : b.part ? ' (book ' + b.part + ')' : ''); }
-      function group(title, books, line, open) {
+      function group(title, books, line, open, more) {
         if (!books.length) return;
-        var d = el('details', '', 'margin:.8em 0'); d.open = open && books.length <= 40;
+        var d = el('details', '', 'margin:.8em 0'); d.open = title in opened ? opened[title] : open && books.length <= 40;
+        d.addEventListener('toggle', function () { opened[title] = d.open; });
         d.appendChild(el('summary', title + ': ' + books.length, 'cursor:pointer;padding:.4em 0;font-weight:600'));
+        if (more && more.about) d.appendChild(el('p', more.about, 'margin:.3em 0 .6em;max-width:46em'));
         if (books.length > 15) {
           var find = el('input', '', 'width:100%;padding:.6em;margin:.3em 0;box-sizing:border-box;background:transparent;color:inherit;border:1px solid currentColor;border-radius:.3em');
           find.type = 'search'; find.placeholder = 'Find a title or an author'; find.setAttribute('aria-label', 'Find in ' + title);
@@ -92,20 +94,58 @@
           d.appendChild(find);
         }
         var list = el('ul', '', 'margin:.3em 0;padding-left:1.3em');
-        books.forEach(function (b) { var li = el('li', '', 'margin:.45em 0'); li.appendChild(el('span', name(b))); li.appendChild(el('div', line(b), 'opacity:.75;font-size:.9em')); list.appendChild(li); });
+        books.forEach(function (b) { var li = el('li', '', 'margin:.45em 0'); li.appendChild(el('span', name(b))); [].concat(line(b)).forEach(function (t) { li.appendChild(el('div', t, 'opacity:.75;font-size:.9em;overflow-wrap:anywhere')); }); if (b.can && b.can.length) li.appendChild(choose(b)); list.appendChild(li); });
         d.appendChild(list); $('.graGroups').appendChild(d);
       }
+      // ---------- books that wait for a decision ----------
+      var opened = {}, decided = {}, later = 0, last = '';
+      var WORDS = {
+        approve: ['Approve', 'Put it into the library as it is', 'Approved'],
+        again: ['Reprocess', 'Make it once more', 'Will be made again'],
+        reject: ['Reject', 'Leave it out until its files change', 'Rejected'],
+        back: ['Undo', 'Take the decision back', 'Will be undone']
+      };
+      function choose(b) {
+        var box = el('div', '', 'display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin:.5em 0 .9em'), now = decided[b.id];
+        box.className = 'graChoices'; box.setAttribute('data-book', b.id);
+        function button(text, title, main, press) {
+          var k = el('button', text, 'margin:0;padding:.55em 1.1em;font:inherit;cursor:pointer;color:inherit;background:rgba(128,128,128,' + (main ? '.38' : '.17') + ');border:1px solid ' + (main ? 'currentColor' : 'rgba(128,128,128,.45)')); k.type = 'button'; k.className = 'raised emby-button'; /* not in the colors of a theme: some write dark on dark */ k.title = title; k.setAttribute('aria-label', text + ': ' + b.title);
+          k.addEventListener('click', function () { Array.prototype.forEach.call(box.querySelectorAll('button'), function (x) { x.disabled = true; }); press(); }); box.appendChild(k);
+        }
+        if (now && WORDS[now]) {
+          var t = el('span', WORDS[now][2] + '. The book maker does it when it looks next, usually within ten minutes.'); t.setAttribute('role', 'status'); box.appendChild(t);
+          button('Cancel', 'Decide later', false, function () { decide(b, 'DELETE', ''); });
+        } else b.can.forEach(function (c) { if (WORDS[c]) button(c === 'again' && b.state.indexOf('check') === 0 ? 'Make it anyway' : WORDS[c][0], WORDS[c][1], c === 'approve', function () { decide(b, 'POST', '/' + c); }); });
+        return box;
+      }
+      function decide(b, how, what) {
+        ApiClient.ajax({ type: how, url: ApiClient.getUrl('ReadAlongFin/Status/' + b.id + what) }).then(null, function (r) {
+          Dashboard.alert(r && r.status === 503 ? 'Jellyfin may not write into the work folder of the book maker, so this could not be passed on.' : 'This book has changed meanwhile. Here is how it is now.');
+        }).then(function () { last = ''; return loadBooks(); }).then(function () { var k = page.querySelector('.graChoices[data-book="' + b.id + '"] button'); if (k) k.focus(); });
+      }
+      function loadBooks() {
+        clearTimeout(later);
+        return ApiClient.getJSON(ApiClient.getUrl('ReadAlongFin/Status')).then(function (s) {
+          var text = JSON.stringify(s); if (text !== last) { last = text; show(s); }
+          // as long as something is on its way, look again; not when the page has been left
+          if (Object.keys(decided).length && page.offsetParent) later = setTimeout(loadBooks, 15000);
+        }, function () { /* not written yet: only the settings are shown */ });
+      }
+      function why(b) { return [b.author + (b.matched ? ' · ' + Math.round(b.matched * 100) + '% of sentences matched' : '')].concat(b.why && b.why.length ? b.why : b.state.indexOf('held') === 0 && b.matched ? 'Fewer than 90% matched: another edition, or an abridged recording?' : b.state); }
       function show(s) {
+        decided = s.decided || {};
         var by = function (test) { return s.books.filter(function (b) { return test(b.state); }).sort(function (a, b) { return (a.author + (a.series || '')).localeCompare(b.author + (b.series || '')) || (parseFloat(a.part) || 0) - (parseFloat(b.part) || 0) || a.title.localeCompare(b.title); }); };
         var is = function (word) { return function (state) { return state.indexOf(word) === 0; }; };
         $('.graGroups').textContent = '';
         var ready = by(is('ready')).filter(function (b) { return !s.making || b.title !== s.making.title; });
         $('.graNow').textContent = s.making ? 'Making ' + s.making.title + ' now (' + s.making.hours + ' hours of audio, started ' + new Date(s.making.since).toLocaleTimeString() + ').'
           : s.waiting ? 'Waiting: ' + s.waiting + '.' : ready.length ? 'New books are next in line.' : 'Nothing to make right now.';
-        group('Needs your attention', by(function (x) { return is('held')(x) || is('check')(x) || is('ebook')(x); }), function (b) { return b.author + ' · ' + b.state; }, true);
+        group('Needs your decision', by(is('held')), why, true, { about: 'These read-alongs are made, but something in them did not fit, so they are not in the library. Approve puts one there as it is; you can undo that. Reprocess makes it once more. Reject leaves it out until its files change.' });
+        group('Needs your attention', by(function (x) { return is('check')(x) || is('ebook')(x); }), function (b) { return b.author + ' · ' + b.state; }, true);
         group('In line', ready, function (b) { return b.author + ' · ' + b.hours + ' hours'; }, true);
-        group('Ready to read', by(is('done')), function (b) { return b.author + (b.matched ? ' · ' + Math.round(b.matched * 100) + '% of sentences matched' : ''); }, true);
-        group('Needs an EPUB', by(is('needs')), function (b) { return b.author + ' · ' + b.hours + ' hours'; }, false);
+        group('Ready to read', by(is('done')), function (b) { return b.author + (b.matched ? ' · ' + Math.round(b.matched * 100) + '% of sentences matched' : '') + (b.pdf ? ' · made from a PDF' : '') + (b.approved ? ' · approved by hand' : ''); }, true);
+        group('Needs an EPUB or a PDF', by(is('needs')), function (b) { return b.author + ' · ' + b.hours + ' hours'; }, false);
+        group('Rejected', by(is('rejected')), function (b) { return b.author; }, false);
         $('.graWhen').textContent = 'Last looked for new books: ' + new Date(s.at).toLocaleString();
         $('.graBooks').hidden = false;
       }
@@ -215,7 +255,7 @@
           $('#graRoots').value = (c.AudioRoots || []).join('\n');
           $('#graStatus').value = c.WorkflowStatus || '';
           Dashboard.hideLoadingMsg();
-          if (c.WorkflowStatus) ApiClient.getJSON(ApiClient.getUrl('ReadAlongFin/Status')).then(show, function () { /* not written yet: only the settings are shown */ });
+          last = ''; if (c.WorkflowStatus) loadBooks();
         });
       });
       // Windows puts quotation marks around a path that is copied from a folder window

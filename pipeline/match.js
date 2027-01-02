@@ -37,6 +37,21 @@ export function best(book, ebook) {
     return [...mine].some(t => t.length > 2 && theirs.has(t)) ? title : title * 0.5
 }
 
+/**
+ * The same for a PDF. What it says about itself is often missing or wrong, so the name of the file counts, too:
+ * "Jane Austen - Emma.pdf", "Emma - Jane Austen.pdf", "Jane Austen\Emma.pdf".
+ * @param {boolean} near  it lies in the folder of the recording: then a name without an author will do
+ */
+export function pdfScore(book, pdf, file, near = false) {
+    const [stem, folder = ''] = file.replace(/\.pdf$/i, '').split(/[\\/]/).reverse(), parts = clean(stem).split(/\s+-\s+/).filter(Boolean)
+    const names = parts.map((title, i) => ({ title, authors: parts.filter((_, k) => k !== i) }))
+    return Math.max(0, ...[
+        ...pdf.title ? [{ title: pdf.title, authors: pdf.authors?.length ? pdf.authors : [stem, folder] }] : [],
+        ...names.length > 1 ? names : [], { title: stem, authors: [...pdf.authors ?? [], folder] }, { title: parts.at(-1) ?? stem, authors: [...pdf.authors ?? [], folder] },
+        ...near || names.length === 1 && !pdf.authors?.length ? [{ title: stem, authors: [] }] : [],
+    ].map(e => best(book, e)))
+}
+
 /** Narrators read about 130 to 180 words a minute; far outside that is another edition. */
 export function rateLength(words, seconds) {
     if (!words || !seconds) return { ok: false, wpm: 0, why: 'length unknown' }
