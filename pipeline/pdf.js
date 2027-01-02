@@ -88,7 +88,8 @@ function guessLanguage(text) {
 // ---------------------------------------------------------------- what does not belong to the text
 /** Page numbers and the lines above and below the text that come again on many pages. */
 export function dropFurniture(pages) {
-    const edges = pages.map((p, n) => { const s = [...p.lines].sort((a, b) => a.y - b.y); return [...s.slice(0, 2).map((l, i) => ({ l, n, edge: 'top', i })), ...s.slice(-2).reverse().map((l, i) => ({ l, n, edge: 'end', i }))].filter((x, i, all) => all.findIndex(y => y.l === x.l) === i) }).flat()
+    // the first two lines of a page and the last two; on a page with very few lines they can be the same, and then the place decides
+    const edges = pages.flatMap((p, n) => { const s = [...p.lines].sort((a, b) => a.y - b.y); return s.filter((_, i) => i < 2 || i >= s.length - 2).map(l => ({ l, n, edge: s.indexOf(l) < 2 && (s.length > 3 || l.y < p.height / 2) ? 'top' : 'end' })) })
     const gone = new Set(), count = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (k != null) (m.get(k) ?? m.set(k, []).get(k)).push(x) } return m }
     // "CHAPTER 1", "CHAPTER 2" at the top of their pages are not the same words, and neither are "I" and "II"
     const repeated = x => { const t = NAMED.test(x.l.text) ? x.l.text : same(x.l.text.replace(/\d+|\b[ivxl]+\b/gi, ' ')); return t ? `${x.edge} ${Math.round(x.l.size * 2)} ${t}` : null }
@@ -109,7 +110,7 @@ export function dropFurniture(pages) {
 const isContents = lines => {
     const rows = lines.filter(l => /(?:\s?\.){3,}\s*[\divxl]+$/i.test(l.text) || /\S\s+\d{1,4}$/.test(l.text) && l.text.length < 90 && !ENDS.test(l.text)).length, named = lines.filter(l => NAMED.test(l.text)).length
     const numbers = lines.filter(l => /^(?:\d{1,4}|[ivxl]+)$/i.test(l.text)).length // far out at the right, they are lines of their own
-    return lines.length > 3 && (numbers >= 4 && numbers > (lines.length - numbers) * 0.6 || rows >= 4 && rows > lines.length * 0.5 || named >= 4 && named + rows > lines.length * 0.6)
+    return lines.length > 3 && (numbers >= 4 && numbers > (lines.length - numbers) * 0.45 || rows >= 4 && rows > lines.length * 0.5 || named >= 4 && named + rows > lines.length * 0.6)
 }
 
 // ---------------------------------------------------------------- lines to paragraphs

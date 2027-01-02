@@ -45,8 +45,8 @@ console.log(run('auto').trim().replace(/^/gm, '       '))
 ok('a read-along is made from it', now().state === 'done' && now().pdf && now().matched > 0.9 && existsSync(published), `${now().state}, ${now().matched}`)
 {
     const z = new ZipReader(new BlobReader(new Blob([readFileSync(published)]))), list = await z.getEntries(), text = async re => (await Promise.all(list.filter(e => re.test(e.filename)).map(e => e.getData(new TextWriter())))).join('\n')
-    const words = (await text(/chapter.*html$/)).replace(/<[^>]+>/g, ''), map = JSON.parse(await text(/readalongfin\.json$/))
-    ok('its text has no page numbers and no running titles in it', !/THE HAPPY PRINCE\s+\d+|\n\s*\d{1,3}\s*\n/.test(words) && count(words) <= count(html), `the title is there ${count(words)} times, in the EPUB ${count(html)} times, on ${Math.round(words.length / 1500)} pages`)
+    const words = (await text(/chapter.*html$/)).replace(/<head>[\s\S]*?<\/head>/g, '').replace(/<[^>]+>/g, ''), map = JSON.parse(await text(/readalongfin\.json$/))
+    ok('its text has no page numbers and no running titles in it', !/THE HAPPY PRINCE\s+\d+|\n\s*\d{1,3}\s*\n/.test(words) && count(words) < 10, `the title is there ${count(words)} times, as headings; it stood above every one of 59 pages`)
     ok('every word has its time, and the audio stays where it is', map.made.words?.sentences > 800 && map.made.ebook.endsWith('.pdf') && list.every(e => !/\.m4b$/.test(e.filename)), `${map.made.words?.words} words`)
 }
 run('auto'); ok('nothing new: nothing is made', now().state === 'done')

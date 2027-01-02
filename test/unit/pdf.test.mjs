@@ -32,6 +32,9 @@ test('page numbers and the title above every page go; chapter numbers stay', () 
     const c = chapters(paragraphs(pages))
     assert.deepEqual(c.map(x => x.title), ['CHAPTER 1', 'CHAPTER 2', 'CHAPTER 3'])
     assert.ok(!JSON.stringify(c).includes('LONG TITLE'))
+    // also on a page with hardly anything on it
+    const few = ['one', 'two', 'three', 'four', 'five'].map((w, i) => page(i === 3 ? [`The ${w}.`] : [full(`The ${w} begins`), full(`with ${w}`), full(`and ${w}`), `this ${w}.`], '', String(i + 7)))
+    assert.equal(dropFurniture(few), 5)
 })
 
 test('a number and its title are one heading; roman numbers alone are headings, too', () => {
